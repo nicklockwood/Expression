@@ -182,6 +182,31 @@ class AnyExpressionTests: XCTestCase {
         XCTAssertFalse(try expression.evaluate())
     }
 
+    func testCompareCharacterToString() {
+        let expression = AnyExpression("'Test'[0] == 'T'")
+        XCTAssertTrue(try expression.evaluate())
+    }
+
+    func testCompareCharacterToStringUnequal() {
+        let expression = AnyExpression("'Test'[0] == 'e'")
+        XCTAssertFalse(try expression.evaluate())
+    }
+
+    func testCompareCharacterToStringNotEqual() {
+        let expression = AnyExpression("'Test'[0] != 'T'")
+        XCTAssertFalse(try expression.evaluate())
+    }
+
+    func testCompareSubstringToString() {
+        let expression = AnyExpression("'Test'[0...1] == 'Te'")
+        XCTAssertTrue(try expression.evaluate())
+    }
+
+    func testCompareSubstringToStringUnequal() {
+        let expression = AnyExpression("'Test'[0...1] == 'es'")
+        XCTAssertFalse(try expression.evaluate())
+    }
+
     func testCustomArraySymbol() {
         let expression = AnyExpression("a[100000000]", symbols: [
             .array("a"): { args in args[0] },
