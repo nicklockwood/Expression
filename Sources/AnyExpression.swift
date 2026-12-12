@@ -166,6 +166,12 @@ public struct AnyExpression: CustomStringConvertible {
                 return false
             case let (lhs as Double, rhs as Double):
                 return lhs == rhs
+            case let (lhs?, rhs?) where AnyExpression.stringContent(lhs) != nil
+                && AnyExpression.stringContent(rhs) != nil:
+                // Compare string-like values (String, Substring, NSString, Character)
+                // by content, so that e.g. `'foo'[0] == 'f'` is true even though the
+                // lhs is a Character and the rhs is a String
+                return AnyExpression.stringContent(lhs) == AnyExpression.stringContent(rhs)
             case let (lhs as AnyHashable, rhs as AnyHashable):
                 return lhs == rhs
             case let (lhs as [AnyHashable], rhs as [AnyHashable]):
@@ -740,6 +746,20 @@ extension AnyExpression {
     // Test if a value supports subscripting
     static func isSubscriptable(_ value: Any) -> Bool {
         return value is _Array || value is _Dictionary || value is _String
+    }
+
+    // Returns the textual content of a string-like value, if applicable
+    // Covers String, Substring and NSString (via _String) as well as the
+    // Character values produced by subscripting a string with a single index
+    static func stringContent(_ value: Any) -> String? {
+        switch value {
+        case let string as _String:
+            return String(string.substring)
+        case let character as Character:
+            return String(character)
+        default:
+            return nil
+        }
     }
 }
 
