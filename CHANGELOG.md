@@ -1,5 +1,12 @@
 # Change Log
 
+## [0.13.10](https://github.com/nicklockwood/Expression/releases/tag/0.13.10) (2026-12-12)
+
+- Fixed `AnyExpression` equality when comparing a string with a character or substring.
+- Switched the expression cache to `NSLock`.
+- Combined the macOS and iOS framework targets in the Xcode project.
+- Fixed build issues in Xcode 27.
+
 ## [0.13.9](https://github.com/nicklockwood/Expression/releases/tag/0.13.9) (2024-07-14)
 
 - Added `NumericExpression` typealias for Xcode 16

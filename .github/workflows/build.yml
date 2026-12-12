@@ -8,27 +8,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        macos:
-          - latest
-          - 15
-        xcode:
-          - latest-stable
-    runs-on: macos-${{ matrix.macos }}
+        runner: [macos-15, xcode-27]
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Build and Test
         run: |
           xcodebuild -scheme "Expression" -sdk macosx clean build test -enableCodeCoverage YES -derivedDataPath Build/ __DIAGNOSE_INVALID_DEPLOYMENT_TARGET_AS_ERROR=NO
-          cd Build/Build/ProfileData
-          cd $(ls -d */|head -n 1)
-          directory=${PWD##*/}
-          pathCoverage=Build/Build/ProfileData/${directory}/Coverage.profdata
-          cd ../../../../
-          xcrun llvm-cov export -format="lcov" -instr-profile $pathCoverage Build/Build/Products/Debug/Expression.framework/Expression > info.lcov
+      - name: Export coverage
+        run: |
+          profile=$(find Build/Build/ProfileData -name Coverage.profdata -print -quit)
+          xcrun llvm-cov export -format=lcov -instr-profile "$profile" Build/Build/Products/Debug/Expression.framework/Expression > info.lcov
       - name: Codecov
-        uses: codecov/codecov-action@v3
+        uses: codecov/codecov-action@v7
         with:
+          files: info.lcov
+          disable_search: true
           # the token is optional for a public repo, but including it anyway
           token: 2abe208f-c7d5-4c0d-aaf7-fa6994f1a78e
           env_vars: MD_APPLE_SDK_ROOT,RUNNER_OS,RUNNER_ARCH
@@ -37,25 +33,38 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        swiftver:
-          - swift:5.2
-          - swiftlang/swift:nightly-main
-        swiftos:
-          - focal
+        include:
+          - image: swift:5.2-focal
+            test-args: --enable-test-discovery
+          - image: swift:6.4.3-noble
+          - image: swiftlang/swift:nightly-main-noble
     runs-on: ubuntu-latest
     container:
-      image: ${{ format('{0}-{1}', matrix.swiftver, matrix.swiftos) }}
+      image: ${{ matrix.image }}
       options: --cap-add=SYS_PTRACE --security-opt seccomp=unconfined --security-opt apparmor=unconfined
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Build and Test
-        run: swift test --enable-test-discovery
+        run: swift test ${{ matrix.test-args }}
 
   swiftwasm_test_5_9:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
       - uses: swiftwasm/swiftwasm-action@v5.9
         with:
           shell-action: carton test
+
+  swiftwasm_build:
+    runs-on: ubuntu-latest
+    container: swift:6.4.3-noble
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Swift SDK for WebAssembly
+        run: |
+          swift sdk install \
+            https://download.swift.org/swift-6.4.3-release/wasm-sdk/swift-6.4.3-RELEASE/swift-6.4.3-RELEASE_wasm.artifactbundle.tar.gz \
+            --checksum 5f24408dc9737ce4cb23b7e3ed4306cabfa02cc02f22ab260b14579b955d4b12
+      - name: Build tests
+        run: swift build --build-tests --swift-sdk swift-6.4.3-RELEASE_wasm --disable-sandbox
