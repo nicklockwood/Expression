@@ -8,7 +8,7 @@
 
 import UIKit
 
-class ColorLabel: UILabel {
+final class ColorLabel: UILabel {
     private func updateColor() {
         do {
             backgroundColor = .clear
@@ -20,7 +20,7 @@ class ColorLabel: UILabel {
     }
 
     override var text: String? {
-        get { return super.text }
+        get { super.text }
         set {
             super.text = newValue
             updateColor()

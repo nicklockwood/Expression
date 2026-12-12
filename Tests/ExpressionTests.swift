@@ -34,7 +34,7 @@ import XCTest
 
 typealias Expression = NumericExpression
 
-class ExpressionTests: XCTestCase {
+final class ExpressionTests: XCTestCase {
     // MARK: Description
 
     func testDescriptionSpacing() {
@@ -1604,7 +1604,11 @@ class ExpressionTests: XCTestCase {
     }
 
     func testCustomFunctionInlinedWithPureSymbols() {
-        let expression = Expression("5 + foo()", options: .pureSymbols, symbols: [.function("foo", arity: 0): { _ in 5 }])
+        let expression = Expression(
+            "5 + foo()",
+            options: .pureSymbols,
+            symbols: [.function("foo", arity: 0): { _ in 5 }]
+        )
         XCTAssertEqual(expression.symbols, [])
         XCTAssertEqual(expression.description, "10")
     }

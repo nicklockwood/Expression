@@ -33,7 +33,7 @@ let formatter: NumberFormatter = {
     return formatter
 }()
 
-class ViewController: UITableViewController {
+final class ViewController: UITableViewController {
     var results: [(String, [[(String, Double)]])] = []
 
     @objc func update() {
@@ -196,15 +196,15 @@ class ViewController: UITableViewController {
     }
 
     override func numberOfSections(in _: UITableView) -> Int {
-        return results.count
+        results.count
     }
 
     override func tableView(_: UITableView, numberOfRowsInSection section: Int) -> Int {
-        return results[section].1.flatMap { $0 }.count
+        results[section].1.flatMap { $0 }.count
     }
 
     override func tableView(_: UITableView, titleForHeaderInSection section: Int) -> String? {
-        return results[section].0
+        results[section].0
     }
 
     override func tableView(_: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {

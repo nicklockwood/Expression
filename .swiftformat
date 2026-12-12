@@ -1,6 +1,30 @@
+# file options
+
+--exclude Build, Tests/XCTestManifests.swift
+
+# format options
+
+--swiftversion 5.1
 --hexgrouping ignore
 --decimalgrouping ignore
---enable isEmpty
---disable blankLineAfterImports
+--ifdef no-indent
+--self init-only
+--modifier-order nonisolated,convenience
+--shortoptionals except-properties
+--wraparguments before-first
+--wrapcollections before-first
+--wrapconditions after-first
+--maxwidth 120
 
---exclude Tests/XCTestManifests.swift
+# rules
+
+--lint-only unusedArguments
+--lint-only unusedPrivateDeclarations
+--enable emptyExtensions
+--enable isEmpty
+--enable preferFinalClasses
+--disable docComments
+--disable wrapFunctionBodies
+--disable wrapPropertyBodies
+--disable wrapIfStatementBodies
+--disable wrapIfExpressionBodies

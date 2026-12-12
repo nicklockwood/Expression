@@ -146,12 +146,12 @@ public struct AnyExpression: CustomStringConvertible {
         let box = NanBox()
 
         func loadNumber(_ arg: Double) -> Double? {
-            return box.loadIfStored(arg).map {
+            box.loadIfStored(arg).map {
                 ($0 as? NSNumber).map(Double.init(truncating:))
             } ?? arg
         }
         func argsToDouble(_ args: [Double], for symbol: Symbol) throws -> [Double] {
-            return try args.map {
+            try args.map {
                 guard let doubleValue = loadNumber($0) else {
                     throw Error.typeMismatch(symbol, args.map(box.load))
                 }
@@ -180,17 +180,25 @@ public struct AnyExpression: CustomStringConvertible {
                 return lhs == rhs
             case let (lhs as (AnyHashable, AnyHashable), rhs as (AnyHashable, AnyHashable)):
                 return lhs == rhs
-            case let (lhs as (AnyHashable, AnyHashable, AnyHashable),
-                      rhs as (AnyHashable, AnyHashable, AnyHashable)):
+            case let (
+                lhs as (AnyHashable, AnyHashable, AnyHashable),
+                rhs as (AnyHashable, AnyHashable, AnyHashable)
+            ):
                 return lhs == rhs
-            case let (lhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable),
-                      rhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable)):
+            case let (
+                lhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable),
+                rhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable)
+            ):
                 return lhs == rhs
-            case let (lhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable),
-                      rhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable)):
+            case let (
+                lhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable),
+                rhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable)
+            ):
                 return lhs == rhs
-            case let (lhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable),
-                      rhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable)):
+            case let (
+                lhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable),
+                rhs as (AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable, AnyHashable)
+            ):
                 return lhs == rhs
             case let (lhs?, rhs?):
                 throw Error.typeMismatch(.infix("=="), [lhs, rhs])
@@ -274,7 +282,7 @@ public struct AnyExpression: CustomStringConvertible {
         // Set description based on the parsed expression, prior to
         // performing optimizations. This avoids issues with inlined
         // constants and string literals being converted to `nan`
-        describer = { expression.description }
+        self.describer = { expression.description }
 
         // Options
         let boolSymbols = options.contains(.boolSymbols) ? Expression.boolSymbols : [:]
@@ -532,7 +540,7 @@ public struct AnyExpression: CustomStringConvertible {
         // Evaluation isn't thread-safe due to shared values
         // so we use NSLock to prevent re-entrance
         let lock = NSLock()
-        evaluator = {
+        self.evaluator = {
             lock.lock()
             defer {
                 box.values = literals
@@ -573,11 +581,11 @@ public struct AnyExpression: CustomStringConvertible {
     }
 
     /// All symbols used in the expression
-    public var symbols: Set<Symbol> { return expression.symbols }
+    public var symbols: Set<Symbol> { expression.symbols }
 
     /// Returns the optmized, pretty-printed expression if it was valid
     /// Otherwise, returns the original (invalid) expression string
-    public var description: String { return describer() }
+    public var description: String { describer() }
 }
 
 // MARK: Internal API
@@ -606,7 +614,9 @@ extension AnyExpression.Error {
         case .infix("()") where !types.isEmpty:
             switch type(of: args[0]) {
             case is Expression.SymbolEvaluator.Type, is AnyExpression.SymbolEvaluator.Type:
-                return .message("Attempted to call function with incompatible arguments (\(types.dropFirst().joined(separator: ", ")))")
+                return .message(
+                    "Attempted to call function with incompatible arguments (\(types.dropFirst().joined(separator: ", ")))"
+                )
             case _ where types[0].contains("->"):
                 return .message("Attempted to call non SymbolEvaluator function type \(types[0])")
             default:
@@ -651,7 +661,9 @@ extension AnyExpression.Error {
     /// Standard error message for mismatched return type
     static func resultTypeMismatch(_ type: Any.Type, _ value: Any) -> AnyExpression.Error {
         let valueType = AnyExpression.stringify(AnyExpression.unwrap(value).map { Swift.type(of: $0) } as Any)
-        return .message("Result type \(valueType) is not compatible with expected type \(AnyExpression.stringify(type))")
+        return .message(
+            "Result type \(valueType) is not compatible with expected type \(AnyExpression.stringify(type))"
+        )
     }
 }
 
@@ -745,7 +757,7 @@ extension AnyExpression {
 
     // Test if a value supports subscripting
     static func isSubscriptable(_ value: Any) -> Bool {
-        return value is _Array || value is _Dictionary || value is _String
+        value is _Array || value is _Dictionary || value is _String
     }
 }
 
@@ -766,15 +778,15 @@ private extension AnyExpression {
         }
 
         // Literal values
-        public static let nilValue = Double(bitPattern: nilBits)
-        public static let trueValue = Double(bitPattern: trueBits)
-        public static let falseValue = Double(bitPattern: falseBits)
+        static let nilValue = Double(bitPattern: nilBits)
+        static let trueValue = Double(bitPattern: trueBits)
+        static let falseValue = Double(bitPattern: falseBits)
 
         // The values stored in the box
-        public var values = [Any]()
+        var values = [Any]()
 
         // Store a value in the box
-        public func store(_ value: Any) -> Double {
+        func store(_ value: Any) -> Double {
             switch value {
             case let doubleValue as Double:
                 return doubleValue
@@ -827,7 +839,7 @@ private extension AnyExpression {
 
         // Retrieve a value if it exists, else return the argument
         func load(_ arg: Double) -> Any {
-            return loadIfStored(arg) ?? arg
+            loadIfStored(arg) ?? arg
         }
     }
 
@@ -880,8 +892,9 @@ extension Double: _Numeric {}
 extension Float: _Numeric {}
 
 #if os(iOS) || os(macOS) || os(tvOS) || os(watchOS)
-    import CoreGraphics
-    extension CGFloat: _Numeric {}
+import CoreGraphics
+
+extension CGFloat: _Numeric {}
 #endif
 
 // Used for subscripting
@@ -1057,19 +1070,19 @@ private protocol _String {
 
 extension String: _String {
     var substring: Substring {
-        return Substring(self)
+        Substring(self)
     }
 }
 
 extension Substring: _String {
     var substring: Substring {
-        return self
+        self
     }
 }
 
 extension NSString: _String {
     var substring: Substring {
-        return Substring(self as String)
+        Substring(self as String)
     }
 }
 
@@ -1084,17 +1097,17 @@ private protocol _SwiftArray: _Array {
 
 extension Array: _SwiftArray {
     fileprivate var values: [Any] {
-        return self
+        self
     }
 
     fileprivate static func cast(_ value: Any) -> Any? {
-        return AnyExpression.arrayCast(value) as [Element]?
+        AnyExpression.arrayCast(value) as [Element]?
     }
 }
 
 extension ArraySlice: _SwiftArray {
     fileprivate var values: [Any] {
-        return Array(self)
+        Array(self)
     }
 
     static func cast(_ value: Any) -> Any? {
@@ -1107,7 +1120,7 @@ extension ArraySlice: _SwiftArray {
 
 extension NSArray: _Array {
     fileprivate var values: [Any] {
-        return Array(self)
+        Array(self)
     }
 }
 
@@ -1127,7 +1140,7 @@ extension Dictionary: _Dictionary {
 
 extension NSDictionary: _Dictionary {
     fileprivate func value(for key: Any) -> Any? {
-        return self[key] as Any
+        self[key] as Any
     }
 }
 
@@ -1138,6 +1151,6 @@ private protocol _Optional {
 }
 
 extension Optional: _Optional {
-    fileprivate var value: Any? { return self }
-    fileprivate static var wrappedType: Any.Type { return Wrapped.self }
+    fileprivate var value: Any? { self }
+    fileprivate static var wrappedType: Any.Type { Wrapped.self }
 }

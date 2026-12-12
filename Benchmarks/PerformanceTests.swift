@@ -32,7 +32,7 @@
 import Expression
 import XCTest
 
-class PerformanceTests: XCTestCase {
+final class PerformanceTests: XCTestCase {
     private let parseRepetitions = 500
     private let evalRepetitions = 5000
 
@@ -203,12 +203,20 @@ class PerformanceTests: XCTestCase {
     }
 
     func testEvaluatingBooleanExpressions() {
-        let expressions = booleanExpressions.map { Expression($0, options: [.boolSymbols, .pureSymbols], symbols: symbols) }
+        let expressions = booleanExpressions.map { Expression(
+            $0,
+            options: [.boolSymbols, .pureSymbols],
+            symbols: symbols
+        ) }
         measure { evaluateExpressions(expressions) }
     }
 
     func testEvaluatingBooleanAnyExpressions() {
-        let expressions = booleanExpressions.map { AnyExpression($0, options: [.boolSymbols, .pureSymbols], symbols: anySymbols) }
+        let expressions = booleanExpressions.map { AnyExpression(
+            $0,
+            options: [.boolSymbols, .pureSymbols],
+            symbols: anySymbols
+        ) }
         measure { evaluateExpressions(expressions) }
     }
 

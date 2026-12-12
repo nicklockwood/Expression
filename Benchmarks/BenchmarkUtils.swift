@@ -10,7 +10,7 @@ import Expression
 import Foundation
 
 #if os(iOS) || os(macOS)
-    import JavaScriptCore
+import JavaScriptCore
 #endif
 
 let symbols: [NumericExpression.Symbol: NumericExpression.SymbolEvaluator] = [
@@ -89,7 +89,7 @@ let booleanExpressions = [
 // MARK: Expression support
 
 func buildExpressions(_ expressions: [String]) -> [NumericExpression] {
-    return expressions.map {
+    expressions.map {
         let parsedExpression = Expression.parse($0, usingCache: false)
         return Expression(parsedExpression, options: .pureSymbols, symbols: symbols)
     }
@@ -118,7 +118,7 @@ func evaluateExpressions(_ expressions: [String]) -> Double? {
 }
 
 func buildAnyExpressions(_ expressions: [String]) -> [AnyExpression] {
-    return expressions.map {
+    expressions.map {
         let parsedExpression = Expression.parse($0, usingCache: false)
         return AnyExpression(parsedExpression, options: .pureSymbols, symbols: anySymbols)
     }
@@ -190,28 +190,28 @@ let nsSymbols = [
 
 extension NSNumber {
     @objc func foo() -> NSNumber {
-        return Double.pi as NSNumber
+        Double.pi as NSNumber
     }
 
     @objc func foo(_ other: NSNumber) -> NSNumber {
-        return (Double(truncating: self) + Double(truncating: other)) as NSNumber
+        (Double(truncating: self) + Double(truncating: other)) as NSNumber
     }
 
     @objc func bar() -> NSNumber {
-        return (Double(truncating: self) + 2) as NSNumber
+        (Double(truncating: self) + 2) as NSNumber
     }
 
     @objc func min(_ other: NSNumber) -> NSNumber {
-        return Swift.min(Double(truncating: self), Double(truncating: other)) as NSNumber
+        Swift.min(Double(truncating: self), Double(truncating: other)) as NSNumber
     }
 
     @objc func max(_ other: NSNumber) -> NSNumber {
-        return Swift.max(Double(truncating: self), Double(truncating: other)) as NSNumber
+        Swift.max(Double(truncating: self), Double(truncating: other)) as NSNumber
     }
 }
 
 func buildNSExpressions(_ expressions: [String]) -> [NSExpression] {
-    return expressions.map { NSExpression(format: $0) }
+    expressions.map { NSExpression(format: $0) }
 }
 
 func evaluateNSExpressions(_ expressions: [NSExpression]) -> NSNumber? {
@@ -237,68 +237,68 @@ func evaluateNSExpressions(_ expressions: [String]) -> NSNumber? {
 
 #if os(iOS) || os(macOS)
 
-    // MARK: JS symbols
+// MARK: JS symbols
 
-    private let foo: @convention(block) (Double, Double) -> Double = { a, b in
-        if a.isNaN {
-            return Double.pi
+private let foo: @convention(block) (Double, Double) -> Double = { a, b in
+    if a.isNaN {
+        return Double.pi
+    }
+    return a + b
+}
+
+private let bar: @convention(block) (Double) -> Double = {
+    $0 - 2
+}
+
+let jsSymbols: [String: Any] = [
+    "pi": Double.pi,
+    "a": 5,
+    "b": 6,
+    "c": 7,
+    "hello": -5,
+    "world": -3,
+    "foo": foo,
+    "bar": bar,
+]
+
+func makeJSContext(symbols: [String: Any]) -> JSContext {
+    let context = JSContext()!
+    for (key, value) in symbols {
+        context.globalObject.setValue(value, forProperty: key)
+    }
+    return context
+}
+
+func buildJSExpressions(_ expressions: [String]) -> [() -> JSValue] {
+    expressions.map { exp -> (() -> JSValue) in
+        let context = makeJSContext(symbols: jsSymbols)
+        // Note: it may seem unfair to be evaluating the script inside the block
+        // however, I tried wrapping the script as a function and storing the
+        // evaluated result in a JSValue to be executed in the block, and that
+        // was at least an order of magnitude slower than this approac
+        return { context.evaluateScript(exp) }
+    }
+}
+
+func evaluateJSExpressions(_ expressions: [() -> JSValue]) -> JSValue? {
+    var result: JSValue?
+    for _ in 0 ..< evalRepetitions {
+        for expression in expressions {
+            result = expression()
         }
-        return a + b
     }
+    return result
+}
 
-    private let bar: @convention(block) (Double) -> Double = {
-        $0 - 2
-    }
-
-    let jsSymbols: [String: Any] = [
-        "pi": Double.pi,
-        "a": 5,
-        "b": 6,
-        "c": 7,
-        "hello": -5,
-        "world": -3,
-        "foo": foo,
-        "bar": bar,
-    ]
-
-    func makeJSContext(symbols: [String: Any]) -> JSContext {
-        let context = JSContext()!
-        for (key, value) in symbols {
-            context.globalObject.setValue(value, forProperty: key)
-        }
-        return context
-    }
-
-    func buildJSExpressions(_ expressions: [String]) -> [() -> JSValue] {
-        return expressions.map { exp -> (() -> JSValue) in
-            let context = makeJSContext(symbols: jsSymbols)
-            // Note: it may seem unfair to be evaluating the script inside the block
-            // however, I tried wrapping the script as a function and storing the
-            // evaluated result in a JSValue to be executed in the block, and that
-            // was at least an order of magnitude slower than this approac
-            return { context.evaluateScript(exp) }
+func evaluateJSExpressions(_ expressions: [String]) -> JSValue? {
+    var result: JSValue?
+    for _ in 0 ..< parseRepetitions {
+        let context = makeJSContext(symbols: jsSymbols)
+        for exp in expressions {
+            result = context.evaluateScript(exp)
         }
     }
-
-    func evaluateJSExpressions(_ expressions: [() -> JSValue]) -> JSValue? {
-        var result: JSValue?
-        for _ in 0 ..< evalRepetitions {
-            for expression in expressions {
-                result = expression()
-            }
-        }
-        return result
-    }
-
-    func evaluateJSExpressions(_ expressions: [String]) -> JSValue? {
-        var result: JSValue?
-        for _ in 0 ..< parseRepetitions {
-            let context = makeJSContext(symbols: jsSymbols)
-            for exp in expressions {
-                result = context.evaluateScript(exp)
-            }
-        }
-        return result
-    }
+    return result
+}
 
 #endif

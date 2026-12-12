@@ -30,10 +30,10 @@
 //
 
 #if os(macOS)
-    import AppKit
-    import CoreGraphics
+import AppKit
+import CoreGraphics
 #else
-    typealias CGFloat = Double
+typealias CGFloat = Double
 #endif
 
 @testable import Expression
@@ -48,39 +48,39 @@ private struct EquatableStruct: Equatable {
 }
 
 #if canImport(ObjectiveC)
-    private final class CustomDescriptionString: NSString {
-        private let contents: NSString
+private final class CustomDescriptionString: NSString {
+    private let contents: NSString
 
-        override var length: Int { contents.length }
-        override var description: String { "diagnostic" }
+    override var length: Int { contents.length }
+    override var description: String { "diagnostic" }
 
-        override init() {
-            contents = ""
-            super.init()
-        }
-
-        required init(string aString: String) {
-            contents = aString as NSString
-            super.init()
-        }
-
-        required init?(coder _: NSCoder) {
-            return nil
-        }
-
-        #if os(macOS)
-            required init?(pasteboardPropertyList _: Any, ofType _: NSPasteboard.PasteboardType) {
-                return nil
-            }
-        #endif
-
-        override func character(at index: Int) -> unichar {
-            return contents.character(at: index)
-        }
+    override init() {
+        self.contents = ""
+        super.init()
     }
+
+    required init(string aString: String) {
+        self.contents = aString as NSString
+        super.init()
+    }
+
+    required init?(coder _: NSCoder) {
+        nil
+    }
+
+    #if os(macOS)
+    required init?(pasteboardPropertyList _: Any, ofType _: NSPasteboard.PasteboardType) {
+        nil
+    }
+    #endif
+
+    override func character(at index: Int) -> unichar {
+        contents.character(at: index)
+    }
+}
 #endif
 
-class AnyExpressionTests: XCTestCase {
+final class AnyExpressionTests: XCTestCase {
     // MARK: Description
 
     func testDescriptionFormatting() {
@@ -102,7 +102,8 @@ class AnyExpressionTests: XCTestCase {
 
     func testPrivateTypeErrorDescription() {
         let error = Expression.Error.typeMismatch(.infix("=="), [EquatableStruct(foo: 5), HashableStruct(foo: 6)])
-        XCTAssert(error.description.contains("Arguments of type (EquatableStruct, HashableStruct) are not compatible with infix operator =="))
+        XCTAssert(error.description
+            .contains("Arguments of type (EquatableStruct, HashableStruct) are not compatible with infix operator =="))
     }
 
     func testEquateNonHashableTypesErrorDescription() {
@@ -247,13 +248,13 @@ class AnyExpressionTests: XCTestCase {
     }
 
     #if canImport(ObjectiveC)
-        func testCompareNSStringWithCustomDescription() {
-            let constants = ["value": CustomDescriptionString(string: "payload")]
-            let equal = AnyExpression("value == 'payload'", constants: constants)
-            let unequal = AnyExpression("value != 'diagnostic'", constants: constants)
-            XCTAssertTrue(try equal.evaluate())
-            XCTAssertTrue(try unequal.evaluate())
-        }
+    func testCompareNSStringWithCustomDescription() {
+        let constants = ["value": CustomDescriptionString(string: "payload")]
+        let equal = AnyExpression("value == 'payload'", constants: constants)
+        let unequal = AnyExpression("value != 'diagnostic'", constants: constants)
+        XCTAssertTrue(try equal.evaluate())
+        XCTAssertTrue(try unequal.evaluate())
+    }
     #endif
 
     func testCustomArraySymbol() {
@@ -916,9 +917,9 @@ class AnyExpressionTests: XCTestCase {
         }
     }
 
-    func testSubscriptStringWithHalfOpenIndexRange() {
-        let expression = AnyExpression("'foo'[range]", constants: [
-            "range": "foo".range(of: "fo")!,
+    func testSubscriptStringWithHalfOpenIndexRange() throws {
+        let expression = try AnyExpression("'foo'[range]", constants: [
+            "range": XCTUnwrap("foo".range(of: "fo")),
         ])
         XCTAssertEqual(try expression.evaluate(), "fo")
     }
@@ -930,84 +931,84 @@ class AnyExpressionTests: XCTestCase {
         XCTAssertEqual(try expression.evaluate(), "fo")
     }
 
-    func testSubscriptSubstringWithHalfOpenIndexRange() {
-        let expression = AnyExpression("foo[range]", constants: [
+    func testSubscriptSubstringWithHalfOpenIndexRange() throws {
+        let expression = try AnyExpression("foo[range]", constants: [
             "foo": Substring("foo"),
-            "range": "foo".range(of: "fo")!,
+            "range": XCTUnwrap("foo".range(of: "fo")),
         ])
         XCTAssertEqual(try expression.evaluate(), "fo")
     }
 
-    func testSubscriptNSStringWithHalfOpenIndexRange() {
-        let expression = AnyExpression("foo[range]", constants: [
+    func testSubscriptNSStringWithHalfOpenIndexRange() throws {
+        let expression = try AnyExpression("foo[range]", constants: [
             "foo": "foo" as NSString,
-            "range": "foo".range(of: "fo")!,
+            "range": XCTUnwrap("foo".range(of: "fo")),
         ])
         XCTAssertEqual(try expression.evaluate(), "fo")
     }
 
-    func testSubscriptStringWithInvalidHalfOpenIndexRange() {
-        let expression = AnyExpression("'foo'[range]", constants: [
-            "range": "foobar".range(of: "bar")!,
+    func testSubscriptStringWithInvalidHalfOpenIndexRange() throws {
+        let expression = try AnyExpression("'foo'[range]", constants: [
+            "range": XCTUnwrap("foobar".range(of: "bar")),
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
             XCTAssertEqual(error as? Expression.Error, .stringBounds("foo", 3))
         }
     }
 
-    func testSubscriptStringWithInvalidClosedIndexRange() {
-        let expression = AnyExpression("'foo'[range]", constants: [
-            "range": "foobar".range(of: "bar")!.lowerBound ... "foobar".endIndex,
+    func testSubscriptStringWithInvalidClosedIndexRange() throws {
+        let expression = try AnyExpression("'foo'[range]", constants: [
+            "range": XCTUnwrap("foobar".range(of: "bar")?.lowerBound) ... "foobar".endIndex,
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
             XCTAssertEqual(error as? Expression.Error, .stringBounds("foo", 3))
         }
     }
 
-    func testSubscriptSubstringWithInvalidHalfOpenIndexRange() {
-        let expression = AnyExpression("foo[range]", constants: [
+    func testSubscriptSubstringWithInvalidHalfOpenIndexRange() throws {
+        let expression = try AnyExpression("foo[range]", constants: [
             "foo": "barfoo".suffix(3),
-            "range": "barfoo".range(of: "bar")!,
+            "range": XCTUnwrap("barfoo".range(of: "bar")),
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
             XCTAssertEqual(error as? Expression.Error, .stringBounds("foo", -3))
         }
     }
 
-    func testSubscriptNSStringWithInvalidHalfOpenIndexRangeLowerBound() {
-        let expression = AnyExpression("foo[range]", constants: [
+    func testSubscriptNSStringWithInvalidHalfOpenIndexRangeLowerBound() throws {
+        let expression = try AnyExpression("foo[range]", constants: [
             "foo": "foo" as NSString,
-            "range": "foobarbaz".range(of: "baz")!,
+            "range": XCTUnwrap("foobarbaz".range(of: "baz")),
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
             XCTAssertEqual(error as? Expression.Error, .stringBounds("foo", 6))
         }
     }
 
-    func testSubscriptNSStringWithInvalidHalfOpenIndexRangeUpperBound() {
-        let expression = AnyExpression("foo[range]", constants: [
+    func testSubscriptNSStringWithInvalidHalfOpenIndexRangeUpperBound() throws {
+        let expression = try AnyExpression("foo[range]", constants: [
             "foo": "foo" as NSString,
-            "range": "foobar".range(of: "obar")!,
+            "range": XCTUnwrap("foobar".range(of: "obar")),
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
             XCTAssertEqual(error as? Expression.Error, .stringBounds("foo", 6))
         }
     }
 
-    func testSubscriptNSStringWithInvalidClosedIndexRangeLowerBound() {
-        let expression = AnyExpression("foo[range]", constants: [
+    func testSubscriptNSStringWithInvalidClosedIndexRangeLowerBound() throws {
+        let expression = try AnyExpression("foo[range]", constants: [
             "foo": "foo" as NSString,
-            "range": "foobarbaz".range(of: "baz")!.lowerBound ... "foobarbaz".endIndex,
+            "range": XCTUnwrap("foobarbaz".range(of: "baz")?.lowerBound) ... "foobarbaz".endIndex,
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
             XCTAssertEqual(error as? Expression.Error, .stringBounds("foo", 6))
         }
     }
 
-    func testSubscriptNSStringWithInvalidClosedIndexRangeUpperBound() {
-        let expression = AnyExpression("foo[range]", constants: [
+    func testSubscriptNSStringWithInvalidClosedIndexRangeUpperBound() throws {
+        let expression = try AnyExpression("foo[range]", constants: [
             "foo": "foo" as NSString,
-            "range": "foobar".range(of: "obar")!.lowerBound ... "foobar".endIndex,
+            "range": XCTUnwrap("foobar".range(of: "obar")?.lowerBound) ... "foobar".endIndex,
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
             XCTAssertEqual(error as? Expression.Error, .stringBounds("foo", 6))
@@ -1132,25 +1133,25 @@ class AnyExpressionTests: XCTestCase {
         }
     }
 
-    func testSubscriptStringFromIndexRange() {
-        let expression = AnyExpression("'foo'[index...]", constants: [
-            "index": "foo".firstIndex(of: "o")!,
+    func testSubscriptStringFromIndexRange() throws {
+        let expression = try AnyExpression("'foo'[index...]", constants: [
+            "index": XCTUnwrap("foo".firstIndex(of: "o")),
         ])
         XCTAssertEqual(try expression.evaluate(), "oo")
     }
 
-    func testSubscriptStringFromInvalidIndexRange() {
-        let expression = AnyExpression("'foo'[index...]", constants: [
-            "index": "food".firstIndex(of: "d")!,
+    func testSubscriptStringFromInvalidIndexRange() throws {
+        let expression = try AnyExpression("'foo'[index...]", constants: [
+            "index": XCTUnwrap("food".firstIndex(of: "d")),
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
             XCTAssertEqual(error as? Expression.Error, .stringBounds("foo", 3))
         }
     }
 
-    func testSubscriptStringFromInvalidIndexRange2() {
-        let expression = AnyExpression("foo[index...]", constants: [
-            "foo": "afoo"["afoo".range(of: "foo")!],
+    func testSubscriptStringFromInvalidIndexRange2() throws {
+        let expression = try AnyExpression("foo[index...]", constants: [
+            "foo": "afoo"[XCTUnwrap("afoo".range(of: "foo"))],
             "index": "afoo".startIndex,
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
@@ -1206,9 +1207,9 @@ class AnyExpressionTests: XCTestCase {
         }
     }
 
-    func testSubscriptStringThroughInvalidIndexRange2() {
-        let expression = AnyExpression("foo[...index]", constants: [
-            "foo": "afoo"["afoo".range(of: "foo")!],
+    func testSubscriptStringThroughInvalidIndexRange2() throws {
+        let expression = try AnyExpression("foo[...index]", constants: [
+            "foo": "afoo"[XCTUnwrap("afoo".range(of: "foo"))],
             "index": "afoo".startIndex,
         ])
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
@@ -1470,9 +1471,9 @@ class AnyExpressionTests: XCTestCase {
 
     func testFontWeightTypePreserved() throws {
         #if os(macOS)
-            let expression = AnyExpression("foo", constants: ["foo": NSFont.Weight(5)])
-            let result: Any = try expression.evaluate()
-            XCTAssert(type(of: result) is NSFont.Weight.Type)
+        let expression = AnyExpression("foo", constants: ["foo": NSFont.Weight(5)])
+        let result: Any = try expression.evaluate()
+        XCTAssert(type(of: result) is NSFont.Weight.Type)
         #endif
     }
 

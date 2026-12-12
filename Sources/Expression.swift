@@ -127,7 +127,7 @@ public final class Expression: CustomStringConvertible {
 
         /// Printable version of the symbol name
         var escapedName: String {
-            return UnicodeScalarView(name).escapedIdentifier()
+            UnicodeScalarView(name).escapedIdentifier()
         }
 
         /// The human-readable description of the symbol
@@ -351,7 +351,7 @@ public final class Expression: CustomStringConvertible {
         impureSymbols: (Symbol) -> SymbolEvaluator?,
         pureSymbols: (Symbol) -> SymbolEvaluator? = { _ in nil }
     ) {
-        root = expression.root.optimized(
+        self.root = expression.root.optimized(
             withImpureSymbols: impureSymbols,
             pureSymbols: {
                 if let fn = (pureSymbols($0) ?? Expression.mathSymbols[$0]) ?? Expression.boolSymbols[$0] {
@@ -470,14 +470,14 @@ public final class Expression: CustomStringConvertible {
 
     /// Returns the optmized, pretty-printed expression if it was valid
     /// Otherwise, returns the original (invalid) expression string
-    public var description: String { return root.description }
+    public var description: String { root.description }
 
     /// All symbols used in the expression
-    public var symbols: Set<Symbol> { return root.symbols }
+    public var symbols: Set<Symbol> { root.symbols }
 
     /// Evaluate the expression
     public func evaluate() throws -> Double {
-        return try root.evaluate()
+        try root.evaluate()
     }
 
     /// Standard math symbols
@@ -736,10 +736,10 @@ public struct ParsedExpression: CustomStringConvertible {
 
     /// Returns the pretty-printed expression if it was valid
     /// Otherwise, returns the original (invalid) expression string
-    public var description: String { return root.description }
+    public var description: String { root.description }
 
     /// All symbols used in the expression
-    public var symbols: Set<Expression.Symbol> { return root.symbols }
+    public var symbols: Set<Expression.Symbol> { root.symbols }
 
     /// Any error detected during parsing
     public var error: Expression.Error? {
@@ -786,7 +786,7 @@ private enum Subexpression: CustomStringConvertible {
 
     var description: String {
         func arguments(_ args: [Subexpression]) -> String {
-            return args.map {
+            args.map {
                 if case .symbol(.infix(","), _, _) = $0 {
                     return "(\($0))"
                 }
@@ -911,57 +911,57 @@ private enum Subexpression: CustomStringConvertible {
 
 // Workaround for horribly slow Substring.UnicodeScalarView perf
 private struct UnicodeScalarView {
-    public typealias Index = String.UnicodeScalarView.Index
+    typealias Index = String.UnicodeScalarView.Index
 
     private let characters: String.UnicodeScalarView
-    public private(set) var startIndex: Index
-    public private(set) var endIndex: Index
+    private(set) var startIndex: Index
+    private(set) var endIndex: Index
 
-    public init(_ unicodeScalars: String.UnicodeScalarView) {
-        characters = unicodeScalars
-        startIndex = characters.startIndex
-        endIndex = characters.endIndex
+    init(_ unicodeScalars: String.UnicodeScalarView) {
+        self.characters = unicodeScalars
+        self.startIndex = characters.startIndex
+        self.endIndex = characters.endIndex
     }
 
-    public init(_ unicodeScalars: Substring.UnicodeScalarView) {
+    init(_ unicodeScalars: Substring.UnicodeScalarView) {
         self.init(String.UnicodeScalarView(unicodeScalars))
     }
 
-    public init(_ string: String) {
+    init(_ string: String) {
         self.init(string.unicodeScalars)
     }
 
-    public var first: UnicodeScalar? {
-        return isEmpty ? nil : characters[startIndex]
+    var first: UnicodeScalar? {
+        isEmpty ? nil : characters[startIndex]
     }
 
-    public var isEmpty: Bool {
-        return startIndex >= endIndex
+    var isEmpty: Bool {
+        startIndex >= endIndex
     }
 
-    public subscript(_ index: Index) -> UnicodeScalar {
-        return characters[index]
+    subscript(_ index: Index) -> UnicodeScalar {
+        characters[index]
     }
 
-    public func index(after index: Index) -> Index {
-        return characters.index(after: index)
+    func index(after index: Index) -> Index {
+        characters.index(after: index)
     }
 
-    public func prefix(upTo index: Index) -> UnicodeScalarView {
+    func prefix(upTo index: Index) -> UnicodeScalarView {
         var view = UnicodeScalarView(characters)
         view.startIndex = startIndex
         view.endIndex = index
         return view
     }
 
-    public func suffix(from index: Index) -> UnicodeScalarView {
+    func suffix(from index: Index) -> UnicodeScalarView {
         var view = UnicodeScalarView(characters)
         view.startIndex = index
         view.endIndex = endIndex
         return view
     }
 
-    public mutating func popFirst() -> UnicodeScalar? {
+    mutating func popFirst() -> UnicodeScalar? {
         if isEmpty {
             return nil
         }
@@ -972,7 +972,7 @@ private struct UnicodeScalarView {
 
     /// Returns the remaining characters
     fileprivate var unicodeScalars: Substring.UnicodeScalarView {
-        return characters[startIndex ..< endIndex]
+        characters[startIndex ..< endIndex]
     }
 }
 
@@ -1015,11 +1015,11 @@ private extension UnicodeScalarView {
     }
 
     mutating func scanCharacter(_ character: UnicodeScalar) -> Bool {
-        return scanCharacter { $0 == character } != nil
+        scanCharacter { $0 == character } != nil
     }
 
     mutating func scanToEndOfToken() -> String? {
-        return scanCharacters {
+        scanCharacters {
             switch $0 {
             case " ", "\t", "\n", "\r":
                 return false
@@ -1060,7 +1060,7 @@ private extension UnicodeScalarView {
 
     mutating func parseNumericLiteral() -> Subexpression? {
         func scanInteger() -> String? {
-            return scanCharacters {
+            scanCharacters {
                 if case "0" ... "9" = $0 {
                     return true
                 }
@@ -1069,7 +1069,7 @@ private extension UnicodeScalarView {
         }
 
         func scanHex() -> String? {
-            return scanCharacters {
+            scanCharacters {
                 switch $0 {
                 case "0" ... "9", "A" ... "F", "a" ... "f":
                     return true
@@ -1268,8 +1268,11 @@ private extension UnicodeScalarView {
             }
         } while part != nil
         guard scanCharacter(delimiter) else {
-            return .error(string == String(delimiter) ?
-                .unexpectedToken(string) : .missingDelimiter(String(delimiter)), string)
+            return .error(
+                string == String(delimiter) ?
+                    .unexpectedToken(string) : .missingDelimiter(String(delimiter)),
+                string
+            )
         }
         string.append(Character(delimiter))
         return .symbol(.variable(string), [], nil)

@@ -34,7 +34,7 @@ import UIKit
 
 typealias Expression = NumericExpression
 
-private class LayoutData: NSObject {
+private final class LayoutData: NSObject {
     private weak var view: UIView!
     private var inProgress = Set<String>()
 
@@ -171,17 +171,17 @@ private class LayoutData: NSObject {
 
     init(_ view: UIView) {
         self.view = view
-        left = nil
-        top = nil
-        width = nil
-        height = nil
+        self.left = nil
+        self.top = nil
+        self.width = nil
+        self.height = nil
     }
 }
 
 @IBDesignable
 public extension UIView {
     fileprivate var layout: LayoutData? {
-        return layout(create: false)
+        layout(create: false)
     }
 
     private func layout(create: Bool) -> LayoutData! {
@@ -195,27 +195,27 @@ public extension UIView {
     }
 
     @IBInspectable var key: String? {
-        get { return layout?.key }
+        get { layout?.key }
         set { layout(create: true).key = newValue }
     }
 
     @IBInspectable var left: String? {
-        get { return layout?.left }
+        get { layout?.left }
         set { layout(create: true).left = newValue }
     }
 
     @IBInspectable var top: String? {
-        get { return layout?.top }
+        get { layout?.top }
         set { layout(create: true).top = newValue }
     }
 
     @IBInspectable var width: String? {
-        get { return layout?.width }
+        get { layout?.width }
         set { layout(create: true).width = newValue }
     }
 
     @IBInspectable var height: String? {
-        get { return layout?.height }
+        get { layout?.height }
         set { layout(create: true).height = newValue }
     }
 
@@ -235,10 +235,12 @@ public extension UIView {
         guard let layout = layout(create: true) else {
             return
         }
-        frame = try CGRect(x: layout.computedValue(forKey: "left"),
-                           y: layout.computedValue(forKey: "top"),
-                           width: layout.computedValue(forKey: "width"),
-                           height: layout.computedValue(forKey: "height"))
+        frame = try CGRect(
+            x: layout.computedValue(forKey: "left"),
+            y: layout.computedValue(forKey: "top"),
+            width: layout.computedValue(forKey: "width"),
+            height: layout.computedValue(forKey: "height")
+        )
 
         for view in subviews {
             try view.updateLayout()

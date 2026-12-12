@@ -30,11 +30,11 @@ private let expressionVersion: String = {
     return String(string[start ..< end])
 }()
 
-class MetadataTests: XCTestCase {
+final class MetadataTests: XCTestCase {
     // MARK: releases
 
-    func testLatestVersionInChangelog() {
-        let changelog = try! String(contentsOf: changelogURL, encoding: .utf8)
+    func testLatestVersionInChangelog() throws {
+        let changelog = try String(contentsOf: changelogURL, encoding: .utf8)
         XCTAssertTrue(changelog.contains("[\(expressionVersion)]"), "CHANGELOG.md does not mention latest release")
         XCTAssertTrue(
             changelog.contains("(https://github.com/nicklockwood/Expression/releases/tag/\(expressionVersion))"),
@@ -42,8 +42,8 @@ class MetadataTests: XCTestCase {
         )
     }
 
-    func testLatestVersionInPodspec() {
-        let podspec = try! String(contentsOf: podspecURL, encoding: .utf8)
+    func testLatestVersionInPodspec() throws {
+        let podspec = try String(contentsOf: podspecURL, encoding: .utf8)
         XCTAssertTrue(
             podspec.contains("\"version\": \"\(expressionVersion)\""),
             "Podspec version does not match latest release"
