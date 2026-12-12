@@ -30,6 +30,7 @@
 //
 
 #if os(macOS)
+    import AppKit
     import CoreGraphics
 #else
     typealias CGFloat = Double
@@ -45,6 +46,39 @@ private struct HashableStruct: Hashable {
 private struct EquatableStruct: Equatable {
     let foo: Int
 }
+
+#if canImport(ObjectiveC)
+    private final class CustomDescriptionString: NSString {
+        private let contents: NSString
+
+        override var length: Int { contents.length }
+        override var description: String { "diagnostic" }
+
+        override init() {
+            contents = ""
+            super.init()
+        }
+
+        required init(string aString: String) {
+            contents = aString as NSString
+            super.init()
+        }
+
+        required init?(coder _: NSCoder) {
+            return nil
+        }
+
+        #if os(macOS)
+            required init?(pasteboardPropertyList _: Any, ofType _: NSPasteboard.PasteboardType) {
+                return nil
+            }
+        #endif
+
+        override func character(at index: Int) -> unichar {
+            return contents.character(at: index)
+        }
+    }
+#endif
 
 class AnyExpressionTests: XCTestCase {
     // MARK: Description
@@ -197,6 +231,11 @@ class AnyExpressionTests: XCTestCase {
         XCTAssertFalse(try expression.evaluate())
     }
 
+    func testCompareStringToCharacter() {
+        let expression = AnyExpression("'\u{E9}' == 'e\u{301}clair'[0]")
+        XCTAssertTrue(try expression.evaluate())
+    }
+
     func testCompareSubstringToString() {
         let expression = AnyExpression("'Test'[0...1] == 'Te'")
         XCTAssertTrue(try expression.evaluate())
@@ -206,6 +245,16 @@ class AnyExpressionTests: XCTestCase {
         let expression = AnyExpression("'Test'[0...1] == 'es'")
         XCTAssertFalse(try expression.evaluate())
     }
+
+    #if canImport(ObjectiveC)
+        func testCompareNSStringWithCustomDescription() {
+            let constants = ["value": CustomDescriptionString(string: "payload")]
+            let equal = AnyExpression("value == 'payload'", constants: constants)
+            let unequal = AnyExpression("value != 'diagnostic'", constants: constants)
+            XCTAssertTrue(try equal.evaluate())
+            XCTAssertTrue(try unequal.evaluate())
+        }
+    #endif
 
     func testCustomArraySymbol() {
         let expression = AnyExpression("a[100000000]", symbols: [
