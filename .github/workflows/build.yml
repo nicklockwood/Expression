@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v3
       - name: Build and Test
         run: |
-          xcodebuild -scheme "Expression" -sdk macosx clean build test -enableCodeCoverage YES -derivedDataPath Build/
+          xcodebuild -scheme "Expression" -sdk macosx clean build test -enableCodeCoverage YES -derivedDataPath Build/ __DIAGNOSE_INVALID_DEPLOYMENT_TARGET_AS_ERROR=NO
           cd Build/Build/ProfileData
           cd $(ls -d */|head -n 1)
           directory=${PWD##*/}

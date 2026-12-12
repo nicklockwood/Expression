@@ -32,6 +32,8 @@
 import Expression
 import UIKit
 
+typealias Expression = NumericExpression
+
 private class LayoutData: NSObject {
     private weak var view: UIView!
     private var inProgress = Set<String>()
