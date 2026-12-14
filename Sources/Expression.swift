@@ -793,6 +793,11 @@ private enum Subexpression: CustomStringConvertible {
                 return $0.description
             }.joined(separator: ", ")
         }
+        func precedenceName(_ name: String, _ args: [Subexpression]) -> String {
+            // The ternary is stored as "?:" with three arguments, but has the
+            // precedence of "?" rather than that of the "?:" null-coalescing operator
+            name == "?:" && args.count == 3 ? "?" : name
+        }
         switch self {
         case let .literal(value):
             return Expression.stringify(value)
@@ -829,15 +834,26 @@ private enum Subexpression: CustomStringConvertible {
             case .infix(","):
                 return "\(args[0]), \(args[1])"
             case .infix("?:") where args.count == 3:
-                return "\(args[0]) ? \(args[1]) : \(args[2])"
+                // A ternary nested in any part of another ternary needs parens,
+                // or it will not parse back to the same expression
+                let parts = args.map { arg -> String in
+                    switch arg {
+                    case let .symbol(.infix(opName), opArgs, _)
+                        where precedenceName(opName, opArgs) == "?":
+                        return "(\(arg))"
+                    default:
+                        return "\(arg)"
+                    }
+                }
+                return "\(parts[0]) ? \(parts[1]) : \(parts[2])"
             case .infix("[]"):
                 return "\(args[0])[\(args[1])]"
             case let .infix(name):
                 let lhs = args[0]
                 let lhsDescription: String
                 switch lhs {
-                case let .symbol(.infix(opName), _, _)
-                    where !Expression.operator(opName, takesPrecedenceOver: name):
+                case let .symbol(.infix(opName), opArgs, _)
+                    where !Expression.operator(precedenceName(opName, opArgs), takesPrecedenceOver: name):
                     lhsDescription = "(\(lhs))"
                 default:
                     lhsDescription = "\(lhs)"
@@ -845,8 +861,8 @@ private enum Subexpression: CustomStringConvertible {
                 let rhs = args[1]
                 let rhsDescription: String
                 switch rhs {
-                case let .symbol(.infix(opName), _, _)
-                    where Expression.operator(name, takesPrecedenceOver: opName):
+                case let .symbol(.infix(opName), opArgs, _)
+                    where Expression.operator(name, takesPrecedenceOver: precedenceName(opName, opArgs)):
                     rhsDescription = "(\(rhs))"
                 default:
                     rhsDescription = "\(rhs)"
