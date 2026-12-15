@@ -88,6 +88,15 @@ final class AnyExpressionTests: XCTestCase {
         XCTAssertEqual(expression.description, "a + b")
     }
 
+    func testDescriptionOfSubscriptedTernaryRoundTrips() {
+        let source = "(choose ? [10, 20] : [30, 40])[1]"
+        let expression = AnyExpression(source, constants: ["choose": true])
+        XCTAssertEqual(expression.description, source)
+        XCTAssertEqual(try expression.evaluate() as Double, 20)
+        let roundTrip = AnyExpression(expression.description, constants: ["choose": true])
+        XCTAssertEqual(try roundTrip.evaluate() as Double, 20)
+    }
+
     func testStringLiteralDescriptionNotMangled() {
         let expression = AnyExpression("foo('bar')")
         XCTAssertEqual(expression.description, "foo('bar')")

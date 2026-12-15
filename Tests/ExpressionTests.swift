@@ -86,9 +86,30 @@ final class ExpressionTests: XCTestCase {
         }
     }
 
+    func testDescriptionOfTernaryWithCustomOperatorsRoundTrips() {
+        let values: [String: Double] = ["a": 1, "b": 5, "c": 2, "d": 3]
+        let sum: Expression.SymbolEvaluator = { $0[0] + $0[1] }
+        let symbols: [Expression.Symbol: Expression.SymbolEvaluator] = [
+            .infix("="): sum,
+            .infix(","): sum,
+            .infix(":"): sum,
+        ]
+        let options: Expression.Options = [.boolSymbols, .noOptimize]
+        for source in [
+            "(b = c) ? a : d", "a ? (b = c) : d", "0 ? a : (b = c)",
+            "a ? (b, c) : d", "a ? (b : c) : d", "0 ? a : (b : c)",
+        ] {
+            let expression = Expression(source, options: options, constants: values, symbols: symbols)
+            XCTAssertEqual(expression.description, source)
+            let roundTrip = Expression(expression.description, options: options, constants: values, symbols: symbols)
+            XCTAssertEqual(try roundTrip.evaluate(), try expression.evaluate(), source)
+        }
+    }
+
     func testDescriptionRedundantParensAroundTernaryDiscarded() {
         XCTAssertEqual(Expression("(a < b) ? c : d").description, "a < b ? c : d")
         XCTAssertEqual(Expression("(a ? b : c) + d").description, "(a ? b : c) + d")
+        XCTAssertEqual(Expression("(a : b) ? c : d").description, "a : b ? c : d")
     }
 
     func testIntExpressionDescription() {
@@ -264,6 +285,13 @@ final class ExpressionTests: XCTestCase {
     func testArrayOperatorDescription2() {
         let expression = Expression.parse("3 * 3[4 * 2] + 3")
         XCTAssertEqual(expression.description, "3 * 3[4 * 2] + 3")
+    }
+
+    func testArrayOperatorDescriptionWithOperatorBase() {
+        for source in ["(a + b)[c][d]", "(-a)[b]", "(a%)[b]", "(a + b)[(c, d)]"] {
+            XCTAssertEqual(Expression.parse(source).description, source)
+        }
+        XCTAssertEqual(Expression("(-a)[b]", constants: ["a": 1]).description, "(-1)[b]")
     }
 
     // MARK: Error description

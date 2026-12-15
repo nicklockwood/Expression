@@ -834,20 +834,18 @@ private enum Subexpression: CustomStringConvertible {
             case .infix(","):
                 return "\(args[0]), \(args[1])"
             case .infix("?:") where args.count == 3:
-                // A ternary nested in any part of another ternary needs parens,
-                // or it will not parse back to the same expression
-                let parts = args.map { arg -> String in
-                    switch arg {
-                    case let .symbol(.infix(opName), opArgs, _)
-                        where precedenceName(opName, opArgs) == "?":
-                        return "(\(arg))"
-                    default:
-                        return "\(arg)"
+                let parts = args.enumerated().map { index, arg -> String in
+                    guard case let .symbol(.infix(opName), opArgs, _) = arg else {
+                        return arg.description
                     }
+                    let name = precedenceName(opName, opArgs)
+                    // A colon in the condition groups before the question mark.
+                    if index != 0 || name != ":", Expression.operator("?", takesPrecedenceOver: name) {
+                        return "(\(arg))"
+                    }
+                    return arg.description
                 }
                 return "\(parts[0]) ? \(parts[1]) : \(parts[2])"
-            case .infix("[]"):
-                return "\(args[0])[\(args[1])]"
             case let .infix(name):
                 let lhs = args[0]
                 let lhsDescription: String
@@ -855,8 +853,16 @@ private enum Subexpression: CustomStringConvertible {
                 case let .symbol(.infix(opName), opArgs, _)
                     where !Expression.operator(precedenceName(opName, opArgs), takesPrecedenceOver: name):
                     lhsDescription = "(\(lhs))"
+                case .symbol(.prefix, _, _) where name == "[]",
+                     .symbol(.postfix, _, _) where name == "[]":
+                    lhsDescription = "(\(lhs))"
+                case let .literal(value) where name == "[]" && value < 0:
+                    lhsDescription = "(\(lhs))"
                 default:
                     lhsDescription = "\(lhs)"
+                }
+                if name == "[]" {
+                    return "\(lhsDescription)[\(arguments([args[1]]))]"
                 }
                 let rhs = args[1]
                 let rhsDescription: String
