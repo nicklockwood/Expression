@@ -62,6 +62,35 @@ final class ExpressionTests: XCTestCase {
         XCTAssertEqual(expression.description, "a + b + c")
     }
 
+    func testDescriptionParensPreservedAroundTernary() {
+        XCTAssertEqual(Expression("(a ? b : c) < d").description, "(a ? b : c) < d")
+        XCTAssertEqual(Expression("a == (b ? c : d)").description, "a == (b ? c : d)")
+        XCTAssertEqual(Expression("a || (b ? c : d)").description, "a || (b ? c : d)")
+        XCTAssertEqual(Expression("(a ? b : c) && d").description, "(a ? b : c) && d")
+        XCTAssertEqual(Expression("(a ? b : c) ? d : e").description, "(a ? b : c) ? d : e")
+        XCTAssertEqual(Expression("a ? (b ? c : d) : e").description, "a ? (b ? c : d) : e")
+        XCTAssertEqual(Expression("a ? b : (c ? d : e)").description, "a ? b : (c ? d : e)")
+    }
+
+    func testDescriptionOfTernaryRoundTrips() {
+        let values: [String: Double] = ["a": 1, "b": 5, "c": 0, "d": 2, "e": 3]
+        for source in [
+            "(a ? b : c) < d", "a == (b ? c : d)", "c || (b ? d : c)",
+            "(a ? b : c) ? d : e", "a ? (c ? d : e) : b", "a ? c : (b ? d : e)",
+        ] {
+            let expected = try? Expression(source, options: .boolSymbols, constants: values).evaluate()
+            let description = Expression(source).description
+            XCTAssertNotNil(expected)
+            let actual = try? Expression(description, options: .boolSymbols, constants: values).evaluate()
+            XCTAssertEqual(actual, expected, description)
+        }
+    }
+
+    func testDescriptionRedundantParensAroundTernaryDiscarded() {
+        XCTAssertEqual(Expression("(a < b) ? c : d").description, "a < b ? c : d")
+        XCTAssertEqual(Expression("(a ? b : c) + d").description, "(a ? b : c) + d")
+    }
+
     func testIntExpressionDescription() {
         let expression = Expression("32 + 200014")
         XCTAssertEqual(expression.description, "200046")
