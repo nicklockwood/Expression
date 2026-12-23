@@ -97,6 +97,16 @@ final class AnyExpressionTests: XCTestCase {
         XCTAssertEqual(try roundTrip.evaluate() as Double, 20)
     }
 
+    func testDescriptionOfAnonymousFunctionCallRoundTrips() {
+        let foo: AnyExpression.SymbolEvaluator = { args in "\(args)" }
+        for source in ["foo()()", "foo()('a')", "foo()('a', 'b')"] {
+            let expression = AnyExpression(source, symbols: [.function("foo", arity: 0): { _ in foo }])
+            XCTAssertEqual(expression.description, source)
+            let roundTrip = AnyExpression(expression.description, symbols: [.function("foo", arity: 0): { _ in foo }])
+            XCTAssertEqual(try roundTrip.evaluate() as String, try expression.evaluate() as String)
+        }
+    }
+
     func testStringLiteralDescriptionNotMangled() {
         let expression = AnyExpression("foo('bar')")
         XCTAssertEqual(expression.description, "foo('bar')")
