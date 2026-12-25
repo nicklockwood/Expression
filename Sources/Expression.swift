@@ -613,7 +613,7 @@ private extension Expression {
             ["*", "/", "%", "&"].map { ($0, false) }, // multiplication
             ["^"].map { ($0, false) }, // exponent
             ["<<", ">>", ">>>"].map { ($0, false) }, // bitshift
-            ["[]"].map { ($0, false) },
+            ["[]", "()"].map { ($0, false) },
         ]
 
         return Dictionary(uniqueKeysWithValues: operators.enumerated().flatMap { index, values in
@@ -847,22 +847,27 @@ private enum Subexpression: CustomStringConvertible {
                 }
                 return "\(parts[0]) ? \(parts[1]) : \(parts[2])"
             case let .infix(name):
+                let isPostfixCall = name == "[]" || name == "()"
                 let lhs = args[0]
                 let lhsDescription: String
                 switch lhs {
                 case let .symbol(.infix(opName), opArgs, _)
                     where !Expression.operator(precedenceName(opName, opArgs), takesPrecedenceOver: name):
                     lhsDescription = "(\(lhs))"
-                case .symbol(.prefix, _, _) where name == "[]",
-                     .symbol(.postfix, _, _) where name == "[]":
+                case .symbol(.prefix, _, _) where isPostfixCall,
+                     .symbol(.postfix, _, _) where isPostfixCall:
                     lhsDescription = "(\(lhs))"
-                case let .literal(value) where name == "[]" && value < 0:
+                case let .literal(value) where isPostfixCall && value < 0:
                     lhsDescription = "(\(lhs))"
                 default:
                     lhsDescription = "\(lhs)"
                 }
                 if name == "[]" {
                     return "\(lhsDescription)[\(arguments([args[1]]))]"
+                }
+                if name == "()" {
+                    // The first argument is the function being called
+                    return "\(lhsDescription)(\(arguments(Array(args.dropFirst()))))"
                 }
                 let rhs = args[1]
                 let rhsDescription: String

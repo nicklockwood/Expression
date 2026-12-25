@@ -294,6 +294,16 @@ final class ExpressionTests: XCTestCase {
         XCTAssertEqual(Expression("(-a)[b]", constants: ["a": 1]).description, "(-1)[b]")
     }
 
+    func testFunctionCallOperatorDescription() {
+        for source in [
+            "foo()()", "foo(1)(2)", "foo(1)(2, 3)(4)", "foo()((a, b))", "a[1](2)[3]", "foo(1)(2) * 3",
+            "(a + b)(c)", "(a * b)(c)", "(-a)(b)", "(a%)(b)",
+        ] {
+            XCTAssertEqual(Expression.parse(source).description, source)
+        }
+        XCTAssertEqual(Expression("(-a)(b)", constants: ["a": 1]).description, "(-1)(b)")
+    }
+
     // MARK: Error description
 
     func testCustomErrorDescription() {
