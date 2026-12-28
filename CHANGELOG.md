@@ -1,11 +1,20 @@
 # Change Log
 
+## [0.13.11](https://github.com/nicklockwood/Expression/releases/tag/0.13.11) (2026-12-28)
+
+- Added overridable `inf` and `nan` constants
+- Fixed a crash when printing anonymous function calls with no arguments and preserved all arguments in chained calls
+- Fixed crashes when subscripting arrays or strings with empty or unsupported ranges
+- Preserved required parentheses when printing ternaries, subscripts, unary operands, and nested comma expressions
+- Fixed parsing and printing of escaped strings and identifiers
+- Descriptions of invalid expressions now preserve the full input
+
 ## [0.13.10](https://github.com/nicklockwood/Expression/releases/tag/0.13.10) (2026-12-12)
 
-- Fixed `AnyExpression` equality when comparing a string with a character or substring.
-- Switched the expression cache to `NSLock`.
-- Combined the macOS and iOS framework targets in the Xcode project.
-- Fixed build issues in Xcode 27.
+- Fixed `AnyExpression` equality when comparing a string with a character or substring
+- Switched the expression cache to `NSLock`
+- Combined the macOS and iOS framework targets in the Xcode project
+- Fixed build issues in Xcode 27
 
 ## [0.13.9](https://github.com/nicklockwood/Expression/releases/tag/0.13.9) (2024-07-14)
 
