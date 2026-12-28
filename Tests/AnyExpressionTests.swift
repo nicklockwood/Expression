@@ -112,6 +112,22 @@ final class AnyExpressionTests: XCTestCase {
         XCTAssertEqual(expression.description, "foo('bar')")
     }
 
+    func testEscapedStringLiteralDescriptionRoundTrips() {
+        let cases = [
+            (#"'a\'b'"#, "a'b"),
+            (#""a\"b""#, "a\"b"),
+            (#"'C:\\temp'"#, "C:\\temp"),
+            (#"'\\first'"#, "\\first"),
+            (#"'\n\tabc'"#, "\n\tabc"),
+            (#"'\u{301}a'"#, "\u{301}a"),
+        ]
+        for (source, expected) in cases {
+            let expression = AnyExpression(source)
+            XCTAssertEqual(try expression.evaluate() as String, expected, source)
+            XCTAssertEqual(try AnyExpression(expression.description).evaluate() as String, expected, source)
+        }
+    }
+
     func testStringConstantDescriptionNotMangled() {
         let expression = AnyExpression("foo(bar)", constants: ["bar": "bar"])
         XCTAssertEqual(expression.description, "foo(bar)")
@@ -701,6 +717,13 @@ final class AnyExpressionTests: XCTestCase {
         }
     }
 
+    func testSubscriptArrayWithEmptyHalfOpenRange() {
+        let expression = AnyExpression("[1, 2][range]", constants: ["range": 0 ..< 0])
+        XCTAssertThrowsError(try expression.evaluate() as Any) { error in
+            XCTAssertEqual(error as? Expression.Error, .invalidRange(0, 0))
+        }
+    }
+
     func testSubscriptArrayWithCountableClosedLowerBoundOutOfRange() {
         let expression = AnyExpression("[1,2,3,4][-2...4]")
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
@@ -807,6 +830,13 @@ final class AnyExpressionTests: XCTestCase {
         }
     }
 
+    func testSubscriptArrayWithMaximumRangeThroughBound() {
+        let expression = AnyExpression("[1, 2][range]", constants: ["range": ...Int.max])
+        XCTAssertThrowsError(try expression.evaluate() as Any) { error in
+            XCTAssertEqual(error as? Expression.Error, .arrayBounds(.infix("[]"), Double(Int.max)))
+        }
+    }
+
     func testNSArraySubscripting() {
         let expression = AnyExpression(
             "foo[1...2]",
@@ -818,6 +848,28 @@ final class AnyExpressionTests: XCTestCase {
     }
 
     // MARK: String subscripting
+
+    func testSubscriptStringWithUnsupportedRangeTypes() {
+        let ranges: [Any] = [0.0 ... 1.0, 0.0 ..< 1.0, ...1.0, ..<1.0, 0.0...]
+        for range in ranges {
+            let expression = AnyExpression("'abc'[range]", constants: ["range": range])
+            XCTAssertThrowsError(try expression.evaluate() as Any) { error in
+                XCTAssertEqual(error as? Expression.Error, .typeMismatch(.array("'abc'"), ["abc", range]))
+            }
+        }
+    }
+
+    func testSubscriptStringWithEmptyHalfOpenRanges() {
+        let string = "abc"
+        let index = string.index(after: string.startIndex)
+        let ranges: [Any] = [0 ..< 0, index ..< index]
+        for range in ranges {
+            let expression = AnyExpression("string[range]", constants: ["string": string, "range": range])
+            XCTAssertThrowsError(try expression.evaluate() as Any) { error in
+                XCTAssertEqual(error as? Expression.Error, .invalidRange(0, 0))
+            }
+        }
+    }
 
     func testSubscriptStringWithIndex() {
         let expression = AnyExpression("'foo'[index]", constants: [
@@ -1422,6 +1474,21 @@ final class AnyExpressionTests: XCTestCase {
         let expression = AnyExpression("pi")
         XCTAssertEqual(expression.symbols, [])
         XCTAssertEqual(try expression.evaluate(), Double.pi)
+    }
+
+    func testNonFiniteMathConstants() {
+        XCTAssertEqual(try AnyExpression("inf").evaluate() as Double, .infinity)
+        XCTAssertEqual(try AnyExpression("-inf").evaluate() as Double, -.infinity)
+        XCTAssertTrue(try (AnyExpression("nan").evaluate() as Double).isNaN)
+    }
+
+    func testOverriddenNonFiniteConstants() {
+        let expression = AnyExpression("inf + nan + nan()", constants: ["inf": "a"], symbols: [
+            .variable("inf"): { _ in "wrong" },
+            .variable("nan"): { _ in "b" },
+            .function("nan", arity: 0): { _ in "c" },
+        ])
+        XCTAssertEqual(try expression.evaluate() as String, "abc")
     }
 
     func testAddNumericConstants() {

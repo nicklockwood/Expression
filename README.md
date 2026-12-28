@@ -404,6 +404,8 @@ Here are the currently supported math symbols:
 
 ```swift
 pi
+inf
+nan
 ```
 
 **infix operators**

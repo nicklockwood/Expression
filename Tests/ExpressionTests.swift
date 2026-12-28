@@ -122,6 +122,19 @@ final class ExpressionTests: XCTestCase {
         XCTAssertEqual(expression.description, "10.05")
     }
 
+    func testNonFiniteExpressionDescriptionsRoundTrip() {
+        let positiveInfinity = Expression("1 / 0").description
+        let negativeInfinity = Expression("-1 / 0").description
+        let nan = Expression("0 / 0").description
+        XCTAssertEqual(positiveInfinity, "inf")
+        XCTAssertEqual(negativeInfinity, "-inf")
+        XCTAssertTrue(["nan", "-nan"].contains(nan), "Unexpected NaN description: \(nan)")
+        XCTAssertEqual(try Expression(positiveInfinity).evaluate(), .infinity)
+        XCTAssertEqual(try Expression(negativeInfinity).evaluate(), -.infinity)
+        XCTAssertTrue(try Expression(nan).evaluate().isNaN)
+        XCTAssertTrue(try Expression("-nan").evaluate().isNaN)
+    }
+
     func testPrefixOperatorDescription() {
         let expression = Expression("-foo")
         XCTAssertEqual(expression.description, "-foo")
@@ -170,6 +183,26 @@ final class ExpressionTests: XCTestCase {
     func testPostfixOperatorInsideInfixExpressionDescription() {
         let expression = Expression("foo% + 5")
         XCTAssertEqual(expression.description, "foo% + 5")
+    }
+
+    func testPostfixOperandBeforeNamedInfixOperatorRoundTrips() {
+        let symbols: [Expression.Symbol: Expression.SymbolEvaluator] = [
+            .postfix("!"): { $0[0] * 10 },
+            .infix("in"): { $0[0] + $0[1] },
+            .infix("`op`"): { $0[0] + $0[1] },
+        ]
+        for source in ["(3!) in 2", "(3!) `op` 2"] {
+            let expression = Expression(source, symbols: symbols)
+            XCTAssertEqual(expression.description, source)
+            XCTAssertEqual(try Expression(expression.description, symbols: symbols).evaluate(), 32)
+        }
+    }
+
+    func testPrefixOfNegativeConstantDescriptionRoundTrips() {
+        let symbols: [Expression.Symbol: Expression.SymbolEvaluator] = [.prefix("--"): { $0[0] + 10 }]
+        let expression = Expression("--(a)", constants: ["a": -1], symbols: symbols)
+        XCTAssertEqual(expression.description, "--(-1)")
+        XCTAssertEqual(try Expression(expression.description, symbols: symbols).evaluate(), 9)
     }
 
     func testPostfixAlphanumericOperatorDescription() {
@@ -227,9 +260,33 @@ final class ExpressionTests: XCTestCase {
         XCTAssertEqual(expression.description, "a%, b")
     }
 
+    func testCommaWithPrefixOperandDescriptionRoundTrips() {
+        let symbols: [Expression.Symbol: Expression.SymbolEvaluator] = [.infix(","): { $0[0] * 10 + $0[1] }]
+        let expression = Expression("1, (-2)", symbols: symbols)
+        XCTAssertEqual(expression.description, "1, -2")
+        XCTAssertEqual(try Expression(expression.description, symbols: symbols).evaluate(), 8)
+    }
+
     func testErrorDescription() {
         let expression = Expression("0x")
         XCTAssertEqual(expression.description, "0x")
+    }
+
+    func testInvalidDescriptionRetainsTheWholeSource() {
+        let source = "2 + ] trailing"
+        let expression = Expression.parse(source, usingCache: false)
+        XCTAssertEqual(expression.error, .unexpectedToken("]"))
+        XCTAssertEqual(expression.description, source)
+        XCTAssertEqual(Expression.parse(source).description, source)
+        XCTAssertEqual(Expression(source).description, source)
+    }
+
+    func testInvalidStreamingDescriptionRetainsOnlyConsumedInput() {
+        var input = "2 + ] trailing"[...].unicodeScalars
+        let expression = Expression.parse(&input)
+        XCTAssertEqual(expression.error, .unexpectedToken("]"))
+        XCTAssertEqual(expression.description, "2 + ")
+        XCTAssertEqual(String(input), "] trailing")
     }
 
     func testEscapedVariableDescription() {
@@ -302,6 +359,21 @@ final class ExpressionTests: XCTestCase {
             XCTAssertEqual(Expression.parse(source).description, source)
         }
         XCTAssertEqual(Expression("(-a)(b)", constants: ["a": 1]).description, "(-1)(b)")
+    }
+
+    func testDescriptionOfNestedTupleArgumentRoundTrips() {
+        let symbols: [Expression.Symbol: Expression.SymbolEvaluator] = [
+            .function("foo", arity: 0): { _ in 0 },
+            .function("foo", arity: 1): { $0[0] },
+            .infix("()"): { $0[1] },
+            .infix(","): { $0[0] * 10 + $0[1] },
+        ]
+        for source in ["foo((1, (2, 3)))", "foo()((1, (2, 3)))"] {
+            let expression = Expression(source, symbols: symbols)
+            XCTAssertEqual(expression.description, source)
+            XCTAssertEqual(try expression.evaluate(), 33)
+            XCTAssertEqual(try Expression(expression.description, symbols: symbols).evaluate(), 33)
+        }
     }
 
     // MARK: Error description
@@ -556,6 +628,13 @@ final class ExpressionTests: XCTestCase {
     func testBacktickEscapedIdentifierWithEscapedChars() {
         let expression = Expression.parse("`foo\\`bar\\n`")
         XCTAssertEqual(expression.symbols, [.variable("`foo`bar\n`")])
+    }
+
+    func testDescriptionOfBacktickIdentifierWithEscapes() {
+        let source = #"`\`a\\b`"#
+        let expression = Expression.parse(source)
+        XCTAssertEqual(expression.symbols, [.variable("``a\\b`")])
+        XCTAssertEqual(expression.description, source)
     }
 
     func testValidateQuotedIdentifierContainingNull() {
@@ -1635,6 +1714,15 @@ final class ExpressionTests: XCTestCase {
     }
 
     // MARK: Pure symbols
+
+    func testOverriddenNonFiniteConstants() {
+        let expression = Expression("inf + nan + inf(2)", constants: ["inf": 3], symbols: [
+            .variable("inf"): { _ in 100 },
+            .variable("nan"): { _ in 4 },
+            .function("inf", arity: 1): { $0[0] + 1 },
+        ])
+        XCTAssertEqual(try expression.evaluate(), 10)
+    }
 
     func testOverriddenBuiltInConstantNotInlined() {
         let expression = Expression("5 + pi", symbols: [.variable("pi"): { _ in 5 }])

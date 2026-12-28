@@ -205,10 +205,11 @@ public struct AnyExpression: CustomStringConvertible {
             }
         }
         func unwrapString(_ name: String) -> String? {
-            guard name.count >= 2, "'\"".contains(name.first!) else {
+            let scalars = name.unicodeScalars
+            guard let delimiter = scalars.first, delimiter == "'" || delimiter == "\"", scalars.count >= 2 else {
                 return nil
             }
-            return String(name.dropFirst().dropLast())
+            return String(scalars.dropFirst().dropLast())
         }
         func arrayEvaluator(for symbol: Symbol, _ value: Any) -> SymbolEvaluator {
             // TODO: should arrayEvaluator call the `.infix("[]")` implementation,
@@ -915,7 +916,7 @@ extension ClosedRange: _Range {
         guard range.upperBound < values.count else {
             throw AnyExpression.Error.arrayBounds(symbol, Double(range.upperBound))
         }
-        return array.values[range]
+        return values[range]
     }
 
     fileprivate func slice(of string: _String, for symbol: Expression.Symbol) throws -> Substring {
@@ -931,8 +932,7 @@ extension ClosedRange: _Range {
             let startIndex = substring.index(substring.startIndex, offsetBy: range.lowerBound)
             let endIndex = substring.index(startIndex, offsetBy: range.count - 1)
             return try (startIndex ... endIndex).slice(of: substring, for: symbol)
-        case let range:
-            let range = range as! ClosedRange<String.Index>
+        case let range as ClosedRange<String.Index>:
             guard substring.indices.contains(range.lowerBound) else {
                 throw AnyExpression.Error.stringBounds(substring, range.lowerBound)
             }
@@ -940,6 +940,8 @@ extension ClosedRange: _Range {
                 throw AnyExpression.Error.stringBounds(substring, range.upperBound)
             }
             return substring[range]
+        default:
+            throw AnyExpression.Error.typeMismatch(symbol, [string, self])
         }
     }
 }
@@ -949,15 +951,23 @@ extension Range: _Range {
         guard let range = self as? Range<Int> else {
             throw AnyExpression.Error.typeMismatch(symbol, [array, self])
         }
+        guard !range.isEmpty else {
+            throw AnyExpression.Error.invalidRange(range.lowerBound, range.upperBound)
+        }
         return try (range.lowerBound ... range.upperBound - 1).slice(of: array, for: symbol)
     }
 
     fileprivate func slice(of string: _String, for symbol: Expression.Symbol) throws -> Substring {
         switch self {
         case let range as Range<Int>:
+            guard !range.isEmpty else {
+                throw AnyExpression.Error.invalidRange(range.lowerBound, range.upperBound)
+            }
             return try (range.lowerBound ... range.upperBound - 1).slice(of: string, for: symbol)
-        case let range:
-            let range = range as! Range<String.Index>
+        case let range as Range<String.Index>:
+            guard !range.isEmpty else {
+                throw AnyExpression.Error.invalidRange(range.lowerBound, range.upperBound)
+            }
             let substring = string.substring
             guard substring.indices.contains(range.lowerBound) else {
                 throw AnyExpression.Error.stringBounds(substring, range.lowerBound)
@@ -967,6 +977,8 @@ extension Range: _Range {
             }
             let endIndex = substring.index(before: range.upperBound)
             return try (range.lowerBound ... endIndex).slice(of: substring, for: symbol)
+        default:
+            throw AnyExpression.Error.typeMismatch(symbol, [string, self])
         }
     }
 }
@@ -976,11 +988,10 @@ extension PartialRangeThrough: _Range {
         guard let range = self as? PartialRangeThrough<Int> else {
             throw AnyExpression.Error.typeMismatch(symbol, [array, self])
         }
-        let array = array.values
         guard range.upperBound >= 0 else {
             throw AnyExpression.Error.arrayBounds(symbol, Double(range.upperBound))
         }
-        return try Range(0 ... range.upperBound).slice(of: array, for: symbol)
+        return try (0 ... range.upperBound).slice(of: array, for: symbol)
     }
 
     fileprivate func slice(of string: _String, for symbol: Expression.Symbol) throws -> Substring {
@@ -991,12 +1002,13 @@ extension PartialRangeThrough: _Range {
                 throw AnyExpression.Error.stringBounds(String(substring), range.upperBound)
             }
             return try (0 ... range.upperBound).slice(of: string, for: symbol)
-        case let range:
-            let range = range as! PartialRangeThrough<String.Index>
+        case let range as PartialRangeThrough<String.Index>:
             guard range.upperBound >= substring.startIndex else {
                 throw AnyExpression.Error.stringBounds(substring, range.upperBound)
             }
             return try (substring.startIndex ... range.upperBound).slice(of: string, for: symbol)
+        default:
+            throw AnyExpression.Error.typeMismatch(symbol, [string, self])
         }
     }
 }
@@ -1022,12 +1034,13 @@ extension PartialRangeUpTo: _Range {
                 throw AnyExpression.Error.stringBounds(String(substring), range.upperBound)
             }
             return try (0 ..< range.upperBound).slice(of: string, for: symbol)
-        case let range:
-            let range = range as! PartialRangeUpTo<String.Index>
+        case let range as PartialRangeUpTo<String.Index>:
             guard range.upperBound > substring.startIndex else {
                 throw AnyExpression.Error.stringBounds(substring, range.upperBound)
             }
             return try (substring.startIndex ..< range.upperBound).slice(of: string, for: symbol)
+        default:
+            throw AnyExpression.Error.typeMismatch(symbol, [string, self])
         }
     }
 }
@@ -1053,12 +1066,13 @@ extension PartialRangeFrom: _Range {
                 throw AnyExpression.Error.stringBounds(String(substring), range.lowerBound)
             }
             return try (range.lowerBound ..< substring.count).slice(of: string, for: symbol)
-        case let range:
-            let range = range as! PartialRangeFrom<String.Index>
+        case let range as PartialRangeFrom<String.Index>:
             guard range.lowerBound < substring.endIndex else {
                 throw AnyExpression.Error.stringBounds(substring, range.lowerBound)
             }
             return try (range.lowerBound ..< substring.endIndex).slice(of: string, for: symbol)
+        default:
+            throw AnyExpression.Error.typeMismatch(symbol, [string, self])
         }
     }
 }

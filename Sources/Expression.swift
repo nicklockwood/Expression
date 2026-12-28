@@ -425,7 +425,10 @@ public final class Expression: CustomStringConvertible {
 
         // Parse
         var characters = Substring.UnicodeScalarView(expression.unicodeScalars)
-        let parsedExpression = parse(&characters)
+        var parsedExpression = parse(&characters)
+        if let error = parsedExpression.error {
+            parsedExpression = ParsedExpression(root: .error(error, expression))
+        }
 
         // Store
         if usingCache {
@@ -486,6 +489,8 @@ public final class Expression: CustomStringConvertible {
 
         // constants
         symbols[.variable("pi")] = { _ in .pi }
+        symbols[.variable("inf")] = { _ in .infinity }
+        symbols[.variable("nan")] = { _ in .nan }
 
         // infix operators
         symbols[.infix("+")] = { $0[0] + $0[1] }
@@ -816,7 +821,8 @@ private enum Subexpression: CustomStringConvertible {
                 let description = "\(arg)"
                 switch arg {
                 case .symbol(.infix, _, _), .symbol(.postfix, _, _), .error,
-                     .symbol where needsSeparation(name, description):
+                     .symbol where needsSeparation(name, description),
+                     .literal where description.hasPrefix("-") && needsSeparation(name, description):
                     return "\(symbol.escapedName)(\(description))" // Parens required
                 case .symbol, .literal:
                     return "\(symbol.escapedName)\(description)" // No parens needed
@@ -831,8 +837,6 @@ private enum Subexpression: CustomStringConvertible {
                 case .symbol, .literal:
                     return "\(description)\(symbol.escapedName)" // No parens needed
                 }
-            case .infix(","):
-                return "\(args[0]), \(args[1])"
             case .infix("?:") where args.count == 3:
                 let parts = args.enumerated().map { index, arg -> String in
                     guard case let .symbol(.infix(opName), opArgs, _) = arg else {
@@ -855,7 +859,7 @@ private enum Subexpression: CustomStringConvertible {
                     where !Expression.operator(precedenceName(opName, opArgs), takesPrecedenceOver: name):
                     lhsDescription = "(\(lhs))"
                 case .symbol(.prefix, _, _) where isPostfixCall,
-                     .symbol(.postfix, _, _) where isPostfixCall:
+                     .symbol(.postfix, _, _) where isPostfixCall || !Expression.isValidOperator(name):
                     lhsDescription = "(\(lhs))"
                 case let .literal(value) where isPostfixCall && value < 0:
                     lhsDescription = "(\(lhs))"
@@ -878,7 +882,8 @@ private enum Subexpression: CustomStringConvertible {
                 default:
                     rhsDescription = "\(rhs)"
                 }
-                return "\(lhsDescription) \(symbol.escapedName) \(rhsDescription)"
+                let separator = name == "," ? ", " : " \(symbol.escapedName) "
+                return lhsDescription + separator + rhsDescription
             case .variable:
                 return symbol.escapedName
             case .function("[]", _):
@@ -1224,7 +1229,11 @@ private extension UnicodeScalarView {
         var index = self.index(after: startIndex)
         while index != endIndex {
             let char = self[index]
+            index = self.index(after: index)
             switch char.value {
+            case _ where char == "\\" || (char == delimiter && index != endIndex):
+                result += "\\"
+                result.append(Character(char))
             case 0:
                 result += "\\0"
             case 9:
@@ -1239,7 +1248,6 @@ private extension UnicodeScalarView {
             default:
                 result += "\\u{\(String(format: "%X", char.value))}"
             }
-            index = self.index(after: index)
         }
         return result
     }
@@ -1250,50 +1258,47 @@ private extension UnicodeScalarView {
         else {
             return nil
         }
-        var part: String?
-        repeat {
-            part = scanCharacters { $0 != delimiter && $0 != "\\" }
-            string += part ?? ""
-            if scanCharacter("\\"), let c = popFirst() {
-                switch c {
-                case "0":
-                    string += "\0"
-                case "t":
-                    string += "\t"
-                case "n":
-                    string += "\n"
-                case "r":
-                    string += "\r"
-                case "u" where scanCharacter("{"):
-                    let hex = scanCharacters {
-                        switch $0 {
-                        case "0" ... "9", "A" ... "F", "a" ... "f":
-                            return true
-                        default:
-                            return false
-                        }
-                    } ?? ""
-                    guard scanCharacter("}") else {
-                        guard let junk = scanToEndOfToken() else {
-                            return .error(.missingDelimiter("}"), string)
-                        }
-                        return .error(.unexpectedToken(junk), string)
+        while true {
+            string += scanCharacters { $0 != delimiter && $0 != "\\" } ?? ""
+            guard scanCharacter("\\"), let c = popFirst() else { break }
+            switch c {
+            case "0":
+                string += "\0"
+            case "t":
+                string += "\t"
+            case "n":
+                string += "\n"
+            case "r":
+                string += "\r"
+            case "u" where scanCharacter("{"):
+                let hex = scanCharacters {
+                    switch $0 {
+                    case "0" ... "9", "A" ... "F", "a" ... "f":
+                        return true
+                    default:
+                        return false
                     }
-                    guard !hex.isEmpty else {
-                        return .error(.unexpectedToken("}"), string)
+                } ?? ""
+                guard scanCharacter("}") else {
+                    guard let junk = scanToEndOfToken() else {
+                        return .error(.missingDelimiter("}"), string)
                     }
-                    guard let codepoint = Int(hex, radix: 16),
-                          let c = UnicodeScalar(codepoint)
-                    else {
-                        // TODO: better error for invalid codepoint?
-                        return .error(.unexpectedToken(hex), string)
-                    }
-                    string.append(Character(c))
-                default:
-                    string.append(Character(c))
+                    return .error(.unexpectedToken(junk), string)
                 }
+                guard !hex.isEmpty else {
+                    return .error(.unexpectedToken("}"), string)
+                }
+                guard let codepoint = Int(hex, radix: 16),
+                      let c = UnicodeScalar(codepoint)
+                else {
+                    // TODO: better error for invalid codepoint?
+                    return .error(.unexpectedToken(hex), string)
+                }
+                string.append(Character(c))
+            default:
+                string.append(Character(c))
             }
-        } while part != nil
+        }
         guard scanCharacter(delimiter) else {
             return .error(
                 string == String(delimiter) ?
@@ -1442,14 +1447,12 @@ private extension UnicodeScalarView {
                     operandPosition = false
                     followedByWhitespace = skipWhitespace()
                 case ",":
-                    operandPosition = true
                     if let last = stack.last, !last.isOperand, case let .symbol(.infix(op), _, _) = last {
                         // If previous token was an infix operator, convert it to postfix
                         stack[stack.count - 1] = .symbol(.postfix(op), [], nil)
                     }
                     stack.append(expression)
                     operandPosition = true
-                    followedByWhitespace = skipWhitespace()
                 case "[":
                     let args = try scanArguments(upTo: "]")
                     switch stack.last {
