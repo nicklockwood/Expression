@@ -172,6 +172,10 @@ public struct AnyExpression: CustomStringConvertible {
                 return String(lhs) == rhs.substring
             case let (lhs as _String, rhs as Character):
                 return lhs.substring == String(rhs)
+            case let (double as Double, integer?) where AnyExpression.isInteger(integer),
+                 let (integer?, double as Double) where AnyExpression.isInteger(integer):
+                // The Double may already be rounded, e.g. if it's a literal
+                return double == Double(truncating: integer as! NSNumber)
             case let (lhs as AnyHashable, rhs as AnyHashable):
                 return lhs == rhs
             case let (lhs as [AnyHashable], rhs as [AnyHashable]):
@@ -756,6 +760,11 @@ extension AnyExpression {
         return value is NSNull
     }
 
+    // Test if a value is an integer
+    static func isInteger(_ value: Any) -> Bool {
+        value is Int || value is UInt || value is Int32 || value is UInt32 || value is Int64 || value is UInt64
+    }
+
     // Test if a value supports subscripting
     static func isSubscriptable(_ value: Any) -> Bool {
         value is _Array || value is _Dictionary || value is _String
@@ -796,13 +805,17 @@ private extension AnyExpression {
             case let floatValue as Float:
                 return Double(floatValue)
             case is Int, is UInt, is Int32, is UInt32:
-                return Double(truncating: value as! NSNumber)
+                // From 2^53 upwards, different integers can round to the same Double
+                let doubleValue = Double(truncating: value as! NSNumber)
+                if abs(doubleValue) < 9007199254740992 {
+                    return doubleValue
+                }
             case let uintValue as UInt64:
-                if uintValue <= 9007199254740992 as UInt64 {
+                if uintValue < 9007199254740992 as UInt64 {
                     return Double(uintValue)
                 }
             case let intValue as Int64:
-                if intValue <= 9007199254740992 as Int64, intValue >= -9223372036854775808 as Int64 {
+                if intValue < 9007199254740992 as Int64, intValue > -9007199254740992 as Int64 {
                     return Double(intValue)
                 }
             case let numberValue as NSNumber:
