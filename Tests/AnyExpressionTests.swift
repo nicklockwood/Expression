@@ -508,6 +508,14 @@ final class AnyExpressionTests: XCTestCase {
         }
     }
 
+    func testDictionaryLookupWithLargeIntegerKey() {
+        let expression = AnyExpression("names[id]", constants: [
+            "names": [Int.max: "foo", Int.max - 1: "bar"],
+            "id": Int.max - 1,
+        ])
+        XCTAssertEqual(try expression.evaluate(), "bar")
+    }
+
     // MARK: Ranges
 
     func testClosedIntRange() {
@@ -1507,6 +1515,39 @@ final class AnyExpressionTests: XCTestCase {
         XCTAssertEqual(try expression.evaluate(), UInt64.max)
     }
 
+    func testPreserveIntPrecision() {
+        for value in [Int.max, Int.max - 1, Int.min, Int.min + 1, 5, 0, -5] {
+            let expression = AnyExpression("a", constants: ["a": value])
+            XCTAssertEqual(try expression.evaluate(), value)
+            XCTAssertEqual(try expression.evaluate(), "\(value)")
+        }
+    }
+
+    func testPreserveUIntPrecision() {
+        for value in [UInt.max, UInt.max - 1, 5, 0] {
+            let expression = AnyExpression("a", constants: ["a": value])
+            XCTAssertEqual(try expression.evaluate(), value)
+            XCTAssertEqual(try expression.evaluate(), "\(value)")
+        }
+    }
+
+    func testPreserveNegativeInt64Precision() {
+        for value in [Int64.min, Int64.min + 1, -9007199254740993, -5] {
+            let expression = AnyExpression("a", constants: ["a": value])
+            XCTAssertEqual(try expression.evaluate(), value)
+        }
+    }
+
+    func testPreserveIntPrecisionInArray() {
+        let expression = AnyExpression("a[1]", constants: ["a": [Int.max, Int.max - 1]])
+        XCTAssertEqual(try expression.evaluate(), Int.max - 1)
+    }
+
+    func testAddLargeIntConstants() {
+        let expression = AnyExpression("a + b", constants: ["a": Int.max, "b": Int.max])
+        XCTAssertEqual(try expression.evaluate(), Double(Int.max) + Double(Int.max))
+    }
+
     func testAddVeryLargeNumericConstants() {
         let expression = AnyExpression("a + b", constants: [
             "a": Int64.max,
@@ -1600,6 +1641,11 @@ final class AnyExpressionTests: XCTestCase {
     func testAddStringToBigInt() {
         let expression = AnyExpression("'foo' + bar", constants: ["bar": UInt64.max])
         XCTAssertEqual(try expression.evaluate(), "foo\(UInt64.max)")
+    }
+
+    func testAddStringToLargeInt() {
+        let expression = AnyExpression("'foo' + bar", constants: ["bar": Int.max - 1])
+        XCTAssertEqual(try expression.evaluate(), "foo\(Int.max - 1)")
     }
 
     func testAddStringToDouble() {
@@ -1803,6 +1849,54 @@ final class AnyExpressionTests: XCTestCase {
             } catch {
                 XCTFail()
             }
+        }
+    }
+
+    func testEquateLargeIntegers() {
+        let constants: [String: Any] = [
+            "a": Int.max,
+            "b": Int.max - 1,
+            "c": Int.max - 1,
+        ]
+        let expression1 = AnyExpression("a == b", constants: constants)
+        XCTAssertFalse(try expression1.evaluate())
+        let expression2 = AnyExpression("a != b", constants: constants)
+        XCTAssertTrue(try expression2.evaluate())
+        let expression3 = AnyExpression("b == c", constants: constants)
+        XCTAssertTrue(try expression3.evaluate())
+    }
+
+    func testEquateLargeIntegersOfDifferentTypes() {
+        let constants: [String: Any] = [
+            "a": Int.max,
+            "b": Int64(Int.max),
+            "c": UInt64(Int.max) - 1,
+        ]
+        let expression1 = AnyExpression("a == b", constants: constants)
+        XCTAssertTrue(try expression1.evaluate())
+        let expression2 = AnyExpression("a == c", constants: constants)
+        XCTAssertFalse(try expression2.evaluate())
+    }
+
+    func testEquateIntegersAtLimitOfDoublePrecision() {
+        for limit in [9007199254740992, -9007199254740992] as [Int64] {
+            for (a, b) in [(limit, limit + 1), (limit, limit - 1), (limit + 1, limit - 1)] {
+                let expression = AnyExpression("a == b", constants: ["a": a, "b": b])
+                XCTAssertFalse(try expression.evaluate(), "\(a) == \(b)")
+            }
+            let expression = AnyExpression("a == b", constants: ["a": limit, "b": limit])
+            XCTAssertTrue(try expression.evaluate())
+        }
+    }
+
+    func testEquateLargeIntegerWithLiteral() {
+        for value in [Int.max - 1, UInt.max - 1, Int64.max - 1, UInt64.max - 1] as [Any] {
+            let expression1 = AnyExpression("a == \(value)", constants: ["a": value])
+            XCTAssertTrue(try expression1.evaluate())
+            let expression2 = AnyExpression("\(value) != a", constants: ["a": value])
+            XCTAssertFalse(try expression2.evaluate())
+            let expression3 = AnyExpression("a == 5", constants: ["a": value])
+            XCTAssertFalse(try expression3.evaluate())
         }
     }
 
