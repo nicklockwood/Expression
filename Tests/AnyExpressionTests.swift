@@ -945,6 +945,16 @@ final class AnyExpressionTests: XCTestCase {
         XCTAssertEqual(try expression.evaluate() as Character, "o")
     }
 
+    func testSubscriptEmptyStringWithOutOfRangeIndex() {
+        let expression = AnyExpression("text[index]", constants: [
+            "text": "",
+            "index": "abc".endIndex,
+        ])
+        XCTAssertThrowsError(try expression.evaluate() as Any) { error in
+            XCTAssertEqual(error as? Expression.Error, .stringBounds("", 3))
+        }
+    }
+
     func testSubscriptStringWithOutOfRangeInt() {
         let expression = AnyExpression("'foo'[5]")
         XCTAssertThrowsError(try expression.evaluate() as Any) { error in
