@@ -1,5 +1,13 @@
 # Change Log
 
+## [1.13.12](https://github.com/nicklockwood/Expression/releases/tag/1.13.12) (2027-01-02)
+
+- Fixed loss of precision for large `Int`, `UInt`, and negative `Int64` values in `AnyExpression`
+- Custom evaluators now receive those values in their original Swift integer type
+- Fixed equality comparisons between large integers and rounded `Double` values
+- Fixed a hang when subscripting an empty string with an out-of-range `String.Index`
+- Fixed conversion of large `UInt` results on SwiftWasm
+
 ## [0.13.11](https://github.com/nicklockwood/Expression/releases/tag/0.13.11) (2026-12-28)
 
 - Added overridable `inf` and `nan` constants

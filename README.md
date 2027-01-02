@@ -90,19 +90,19 @@ If you prefer, there's a framework that you can import which includes both the `
 To install Expression using CocoaPods, add the following to your Podfile:
 
 ```ruby
-pod 'Expression', '~> 0.13'
+pod 'Expression', '~> 1.13'
 ```
 
 To install using Carthage, add this to your Cartfile:
 
 ```
-github "nicklockwood/Expression" ~> 0.13
+github "nicklockwood/Expression" ~> 1.13
 ```
 
 To install using Swift Package Manager, add this to the `dependencies:` section in your Package.swift file:
 
 ```
-.package(url: "https://github.com/nicklockwood/Expression.git", .upToNextMinor(from: "0.13.0")),
+.package(url: "https://github.com/nicklockwood/Expression.git", .upToNextMinor(from: "1.13.12")),
 ```
 
 
