@@ -639,7 +639,8 @@ extension AnyExpression.Error {
     }
 
     static func stringBounds(_ string: Substring, _ index: String.Index) -> AnyExpression.Error {
-        var _string = string.base
+        // Doubling an empty base would never reach an out-of-bounds index.
+        var _string = string.base.isEmpty ? " " : string.base
         while index > _string.endIndex {
             // Double the length until it fits
             // TODO: is there a better solution for this?
