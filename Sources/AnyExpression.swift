@@ -172,10 +172,6 @@ public struct AnyExpression: CustomStringConvertible {
                 return String(lhs) == rhs.substring
             case let (lhs as _String, rhs as Character):
                 return lhs.substring == String(rhs)
-            case let (double as Double, integer?) where AnyExpression.isInteger(integer),
-                 let (integer?, double as Double) where AnyExpression.isInteger(integer):
-                // The Double may already be rounded, e.g. if it's a literal
-                return double == Double(truncating: integer as! NSNumber)
             case let (lhs as AnyHashable, rhs as AnyHashable):
                 return lhs == rhs
             case let (lhs as [AnyHashable], rhs as [AnyHashable]):
@@ -758,11 +754,6 @@ extension AnyExpression {
             return isNil(value)
         }
         return value is NSNull
-    }
-
-    // Test if a value is an integer
-    static func isInteger(_ value: Any) -> Bool {
-        value is Int || value is UInt || value is Int32 || value is UInt32 || value is Int64 || value is UInt64
     }
 
     // Test if a value supports subscripting

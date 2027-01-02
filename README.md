@@ -506,6 +506,7 @@ false
 * There is no separate `arrays` argument for the `AnyExpression` constructor. If you wish to pass an array or dictionary constant, you can add it to the `constants` dictionary like any other value type
 * `AnyExpression` supports [anonymous functions[(#anonymous-functions), which can be any value of type `Expression.SymbolEvaluator` or `AnyExpression.SymbolEvaluator`
 * You can also pass `Expression.SymbolEvaluator` or `AnyExpression.SymbolEvaluator` functions into `AnyExpression` using the constants dictionary, and these will behave just like ordinary function symbols
+* An `AnyExpression.SymbolEvaluator` receives `Int`, `UInt`, `Int64`, and `UInt64` arguments with a magnitude of 2^53 or larger as their original type. Smaller values of those types are converted to `Double`.
 
 You can create and evaluate an `AnyExpression` instance as follows:
 
@@ -543,6 +544,8 @@ In addition to adding support for string literals, `AnyExpression` extends `Expr
 Optional unwrapping is automatic, so there is currently no need for the postfix `?` or `!` operators. `nil` (aka `Optional.none`) and `NSNull` are both treated the same way to avoid confusion when working with JSON or Objective-C API data.
 
 Comparison operators like `==` and !=` are also extended to work with any `Hashable` type, and `+` can be used for string concatenation, as in the example above.
+
+Numeric literals are parsed as `Double`. To compare two large integers exactly, pass them in as integer constants and compare their names in the expression.
 
 For `array` symbols, `AnyExpression` can use any `Hashable` type as the index. This means that `AnyExpression` can work with `Dictionary` values as well as `Array`s and `ArraySlice`s.
 

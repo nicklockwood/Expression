@@ -1543,6 +1543,17 @@ final class AnyExpressionTests: XCTestCase {
         XCTAssertEqual(try expression.evaluate(), Int.max - 1)
     }
 
+    func testCustomEvaluatorPreservesLargeIntegerArgument() {
+        let value = Int64.min + 1
+        let expression = AnyExpression("identity(a)", constants: ["a": value], symbols: [
+            .function("identity", arity: 1): { args in
+                XCTAssertEqual(args[0] as? Int64, value)
+                return args[0]
+            },
+        ])
+        XCTAssertEqual(try expression.evaluate(), value)
+    }
+
     func testAddLargeIntConstants() {
         let expression = AnyExpression("a + b", constants: ["a": Int.max, "b": Int.max])
         XCTAssertEqual(try expression.evaluate(), Double(Int.max) + Double(Int.max))
@@ -1889,14 +1900,29 @@ final class AnyExpressionTests: XCTestCase {
         }
     }
 
-    func testEquateLargeIntegerWithLiteral() {
-        for value in [Int.max - 1, UInt.max - 1, Int64.max - 1, UInt64.max - 1] as [Any] {
+    func testEquateExactlyRepresentableLargeIntegerWithLiteral() {
+        let values: [Any] = [-9007199254740994 as Int64, 9223372036854775808 as UInt64]
+        for value in values {
             let expression1 = AnyExpression("a == \(value)", constants: ["a": value])
-            XCTAssertTrue(try expression1.evaluate())
+            XCTAssertTrue(try expression1.evaluate(), "\(value)")
             let expression2 = AnyExpression("\(value) != a", constants: ["a": value])
-            XCTAssertFalse(try expression2.evaluate())
-            let expression3 = AnyExpression("a == 5", constants: ["a": value])
-            XCTAssertFalse(try expression3.evaluate())
+            XCTAssertFalse(try expression2.evaluate(), "\(value)")
+        }
+    }
+
+    func testRoundedDoubleLiteralDoesNotEqualLargeInteger() {
+        let cases: [(Any, String)] = [
+            (Int64.max, "9223372036854775808"),
+            (UInt64.max, "18446744073709551616"),
+            (Int64.min + 1, "-9223372036854775808"),
+            (9007199254740993 as Int64, "9007199254740992"),
+        ]
+        for (value, literal) in cases {
+            let constants = ["a": value]
+            let equal = AnyExpression("a == \(literal)", constants: constants)
+            XCTAssertFalse(try equal.evaluate(), "\(value) == \(literal)")
+            let unequal = AnyExpression("\(literal) != a", constants: constants)
+            XCTAssertTrue(try unequal.evaluate(), "\(literal) != \(value)")
         }
     }
 
