@@ -2388,6 +2388,12 @@ final class AnyExpressionTests: XCTestCase {
         XCTAssertEqual(try expression.evaluate(), 57)
     }
 
+    func testCastLargeDoubleResultAsUInt() {
+        let expression = AnyExpression("4294967294.75")
+        XCTAssertEqual(try expression.evaluate() as UInt, 4294967294)
+        XCTAssertEqual(try expression.evaluate() as UInt?, 4294967294)
+    }
+
     func testCastDoubleResultAsInt8() {
         let expression = AnyExpression("57.5")
         XCTAssertEqual(try expression.evaluate() as Int8, 57)

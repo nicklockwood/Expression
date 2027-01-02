@@ -682,6 +682,12 @@ extension AnyExpression {
         switch type {
         case let numericType as _Numeric.Type:
             if anyValue is Bool { return nil }
+            // Older Foundation versions can narrow a Double through a signed word when converting to UInt.
+            if type == UInt.self, Swift.type(of: anyValue) == Double.self,
+               let value = anyValue as? Double, let integer = UInt(exactly: value.rounded(.towardZero))
+            {
+                return integer as? T
+            }
             return (anyValue as? NSNumber).map { numericType.init(truncating: $0) as! T }
         case let arrayType as _SwiftArray.Type:
             return arrayType.cast(anyValue) as? T
